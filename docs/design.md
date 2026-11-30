@@ -102,13 +102,15 @@ The released archive is the only interface between the two modes. Init mode has 
 | 28 | Bundle instructions live only in AGENTS.md. CLAUDE.md holds a plain `@AGENTS.md` line and no markers. | Claude Code loads CLAUDE.md in preference to AGENTS.md and expands `@path` imports, so writing blocks to both files made Claude read every instruction twice. A created CLAUDE.md is tracked whole in `setup.lock`. A CLAUDE.md the user wrote gets the line prepended once and stays untracked. One that already imports AGENTS.md is untouched. Older installs migrate on the next init or update. |
 | 29 | `setup list` shows the bundles in the project's active catalog and what is installed. | The agent proposes bundles from live catalog data, not a table baked into a skill that goes stale. Released catalogs are read from the latest manifest, so the manifest carries the description. |
 | 30 | Each skill has one real copy in `.agents/skills/<name>/`. `.claude/skills/<name>` is a relative symlink `../../.agents/skills/<name>`, one per skill. The lock records `link: <target>` for these entries. | Two real copies were redundant. Claude Code 2.1.332 does not load `.agents/skills` (tested with `claude -p`), but it does load a per-skill symlink (tested, and documented: a skill entry can be a symlink to a directory elsewhere on disk). Codex reads only `.agents/skills` and follows symlinks. Cursor reads `.agents/skills` natively and `.claude/skills` for compatibility. A whole-directory link `.claude/skills -> ../.agents/skills` is undocumented, so it is not used. Setup refuses to write through any symlink it did not create, deletes with `os.Remove` on a link and never follows one, and reports a link that was replaced, retargeted or removed as drift. A clone with `core.symlinks=false` checks a link out as a text file, which `setup check` reports. |
+| 31 | AGENTS.md holds one managed block for the whole tool, between `<!-- setup:begin -->` and `<!-- setup:end -->`, with each bundle's instructions under its own heading. A new AGENTS.md starts with a short template the user owns (overview, commands, conventions). The lock has one entry for the block, with bundle `setup`. This supersedes the per-bundle blocks of decision 28. | AGENTS.md loads every session, so the project's own overview and commands come first, and setup's text is one block that is easy to find and replace. Claude Code targets under 200 lines and OpenAI suggests about 100, so `bundle check` warns past 15 lines for a bundle and 60 for the catalog. Bundle text stays inline because only Claude Code expands `@path` imports; Codex 0.172 and Cursor do not. The lock needs a bundle field, and no bundle owns the block, so it names the tool. Format 2 is still unreleased, so it is kept and old per-bundle entries are read for migration. `setup check` prints a migration line while the old layout stands. |
+| 32 | `bundle release` never replaces an existing archive of the same version with different bytes, and `--publish` fails if the tag exists. | Released bytes are pinned by checksum in project locks. Replacing them would break every project that pinned them. |
 
 ### Merge rules (init mode)
 
 | Content | Rule |
 |---|---|
 | Skills | Every skill from every selected bundle is installed. Skill names must be unique across the catalog. `bundle check` enforces this, and init also rejects collisions. |
-| Instructions | Snippets are joined in layer order (base, then domains, then types, then the project's own). Each bundle's snippet goes in its own labelled block of AGENTS.md. When instructions contradict, precedence is project, then domain, then type, then base. |
+| Instructions | Snippets are joined in layer order (base, then domains, then types, then the project's own). Each bundle's snippet goes under its own heading in the one managed block of AGENTS.md. When instructions contradict, precedence is project, then domain, then type, then base. |
 | Project-level | `setup.yaml` can disable any bundle item by name, for example `disable: [finance/skills/x]`. |
 
 ### Security gate (build mode, MVP)
@@ -187,11 +189,11 @@ setup.lock       # format_version 2: bundle -> version + archive sha256; per-fil
 setup.local.yaml # dev_catalog: absolute path of a linked source catalog; gitignored, never committed
 .agents/skills/<name>/...     # the real skill copy, for Codex and Cursor
 .claude/skills/<name>         # symlink to ../../.agents/skills/<name>, for Claude Code
-AGENTS.md                     # one managed block per bundle, between <!-- setup:begin <bundle> --> markers
+AGENTS.md                     # your text, plus one managed block between <!-- setup:begin --> and <!-- setup:end -->
 CLAUDE.md                     # `@AGENTS.md` import; whole file tracked only when setup created it
 ```
 
-Instructions are written into managed blocks of AGENTS.md, so text outside the markers is never modified. CLAUDE.md is only the line `@AGENTS.md`. `setup check` fails if any generated file or link differs from what `setup.lock` describes. A version 1 lock is read as is and rewritten as version 2 on the next init or update.
+Instructions are written into the one managed block of AGENTS.md, so text outside the markers is never modified. When AGENTS.md is absent, setup writes a template (overview, commands, conventions) above the block once and never tracks it. The lock has one `AGENTS.md` entry with bundle `setup`, hashed over the text between the markers. Projects with one block per bundle migrate on the next init or update: the single block takes the place of the first old block. `setup check` prints a migration line until then. CLAUDE.md is only the line `@AGENTS.md`. `setup check` fails if any generated file or link differs from what `setup.lock` describes. A version 1 lock is read as is and rewritten as version 2 on the next init or update.
 
 ## CLI (MVP)
 
@@ -231,7 +233,7 @@ Each bundle has 1–3 skills.
 | Bundle | Layer | Purpose |
 |---|---|---|
 | `base` | base | The workbench skill (how to use `setup` from inside an agent), plus general conventions. |
-| `finance` | domain | Money precision, financial statement basics, and terminology. |
+| `finance` | domain | Money precision, financial statement basics (a local skill adapted from upstream under Apache-2.0), and terminology. |
 | `concise-explaining` | type | Explain in less: lead with the answer, use plain words, cut filler. |
 | `diagrams-and-charts` | type | Choose and draw the right visual for architecture, flows and numbers. |
 | `pdf-reports` | type | Produce a structured PDF report that cites its sources, embeds charts, and can be regenerated. Suggests `diagrams-and-charts`. |
