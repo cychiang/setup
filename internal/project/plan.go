@@ -8,14 +8,25 @@ import (
 
 	"github.com/cychiang/setup/internal/archive"
 	"github.com/cychiang/setup/internal/catalog"
+	"github.com/cychiang/setup/internal/tree"
 )
 
 // Skill roots, one per agent family. Both get real copies.
 var SkillRoots = []string{".claude/skills", ".agents/skills"}
 
+// PlanFile is the desired state of one path: a file with Data, or a symlink
+// to Link when Link is set.
 type PlanFile struct {
 	Data   []byte
+	Link   string
 	Bundle string
+}
+
+func (f PlanFile) lockEntry(path, bundle string) LockFile {
+	if f.Link != "" {
+		return LockFile{Path: path, Link: f.Link, Bundle: bundle}
+	}
+	return LockFile{Path: path, SHA256: tree.SHA(f.Data), Bundle: bundle}
 }
 
 type Block struct {

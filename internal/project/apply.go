@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-
-	"github.com/cychiang/setup/internal/tree"
 )
 
 // Report says what an apply changed. A re-run with nothing to do leaves every list empty.
@@ -20,12 +18,11 @@ type Report struct {
 
 var ErrConflicts = errors.New("hand-edited files would be overwritten; rerun with --force to replace them")
 
-// unit is one thing the lock tracks: a whole file, or one managed block of AGENTS.md/CLAUDE.md.
+// unit is one thing the lock tracks: a whole file, a symlink, or one managed block of AGENTS.md.
 type unit struct {
 	path, bundle string
-	want         string // desired content; ignored when !present
-	wantHash     string
-	present      bool // desired
+	want         PlanFile // desired state; ignored when !present
+	present      bool     // desired
 }
 
 func unitKey(path, bundle string) string {
@@ -33,26 +30,6 @@ func unitKey(path, bundle string) string {
 		return path + "#" + bundle
 	}
 	return path
-}
-
-// disk reads the current content of a unit. ok is false when it is absent.
-func disk(root string, u unit) (content string, ok bool, err error) {
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(u.path)))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, err
-	}
-	if !isBlockFile(u.path) {
-		return string(data), true, nil
-	}
-	segs, err := parseSegs(string(data))
-	if err != nil {
-		return "", false, fmt.Errorf("%s: %w", u.path, err)
-	}
-	body, ok := blockBodies(segs)[u.bundle]
-	return body, ok, nil
 }
 
 type action int
@@ -84,10 +61,10 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 	claude := desiredClaude(claudeRest, claudeOld.Owned)
 	var units []unit
 	for p, f := range plan.Files {
-		units = append(units, unit{path: p, bundle: f.Bundle, want: string(f.Data), wantHash: tree.SHA(f.Data), present: true})
+		units = append(units, unit{path: p, bundle: f.Bundle, want: f, present: true})
 	}
 	for _, b := range plan.Blocks {
-		units = append(units, unit{path: AgentsFile, bundle: b.Bundle, want: b.Body, wantHash: tree.SHA([]byte(b.Body)), present: true})
+		units = append(units, unit{path: AgentsFile, bundle: b.Bundle, want: PlanFile{Data: []byte(b.Body)}, present: true})
 	}
 	oldIdx := map[string]LockFile{}
 	for _, f := range old.Files {
@@ -110,19 +87,18 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 	var steps []step
 	var newLock []LockFile
 	for _, u := range units {
-		cur, onDisk, err := disk(root, u)
+		cur, onDisk, err := observe(root, u)
 		if err != nil {
 			return rep, nil, err
 		}
-		curHash := tree.SHA([]byte(cur))
 		prev, locked := oldIdx[unitKey(u.path, u.bundle)]
-		clean := locked && onDisk && prev.SHA256 == curHash
+		clean := locked && onDisk && prev.Digest() == cur
 		if u.present {
-			newLock = append(newLock, LockFile{Path: u.path, SHA256: u.wantHash, Bundle: u.bundle})
+			newLock = append(newLock, u.want.lockEntry(u.path, u.bundle))
 			switch {
 			case !onDisk:
 				steps = append(steps, step{u, write})
-			case curHash == u.wantHash:
+			case cur == u.want.Digest():
 			case clean:
 				steps = append(steps, step{u, write})
 			default:
@@ -153,6 +129,7 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 		remove map[string]bool
 	}
 	edits := map[string]*blockEdit{}
+	sort.SliceStable(steps, func(i, j int) bool { return steps[i].do == remove && steps[j].do != remove })
 	for _, s := range steps {
 		if isBlockFile(s.path) {
 			e := edits[s.path]
@@ -161,23 +138,21 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 				edits[s.path] = e
 			}
 			if s.do == write {
-				e.set = append(e.set, Block{Bundle: s.bundle, Body: s.want})
+				e.set = append(e.set, Block{Bundle: s.bundle, Body: string(s.want.Data)})
 			} else {
 				e.remove[s.bundle] = true
 			}
 			continue
 		}
-		full := filepath.Join(root, filepath.FromSlash(s.path))
 		if s.do == write {
-			if err := writeAtomic(full, []byte(s.want)); err != nil {
+			if err := place(root, s.path, s.want); err != nil {
 				return rep, nil, err
 			}
 			rep.Written = append(rep.Written, s.path)
 		} else {
-			if err := os.Remove(full); err != nil {
+			if err := discard(root, s.path); err != nil {
 				return rep, nil, err
 			}
-			pruneEmpty(root, filepath.Dir(full))
 			rep.Deleted = append(rep.Deleted, s.path)
 		}
 	}
@@ -220,7 +195,7 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 		rep.Written = append(rep.Written, ClaudeFile)
 	}
 	if claude.Owned {
-		newLock = append(newLock, LockFile{Path: ClaudeFile, SHA256: tree.SHA([]byte(claude.Text)), Bundle: "base"})
+		newLock = append(newLock, PlanFile{Data: []byte(claude.Text)}.lockEntry(ClaudeFile, "base"))
 	}
 	sort.Strings(rep.Written)
 	sort.Strings(rep.Deleted)
@@ -242,6 +217,26 @@ func readIfExists(p string) (string, error) {
 	return string(data), err
 }
 
+// place makes path hold the wanted state. It is the one writer: both kinds of
+// entry take the same temp-then-rename route, so a crash leaves the old state or the new.
+func place(root, rel string, want PlanFile) error {
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if want.Link != "" {
+		return linkAtomic(full, want.Link)
+	}
+	return writeAtomic(full, want.Data)
+}
+
+// discard removes a path. It never follows a link: a link is unlinked, not its target.
+func discard(root, rel string) error {
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.Remove(full); err != nil {
+		return err
+	}
+	pruneEmpty(root, filepath.Dir(full))
+	return nil
+}
+
 func pruneEmpty(root, dir string) {
 	for dir != root && len(dir) > len(root) {
 		if err := os.Remove(dir); err != nil {
@@ -255,7 +250,7 @@ func pruneEmpty(root, dir string) {
 func Drift(root string, lock Lock) ([]string, error) {
 	var out []string
 	for _, f := range lock.Files {
-		cur, ok, err := disk(root, unit{path: f.Path, bundle: f.Bundle})
+		cur, ok, err := observe(root, unit{path: f.Path, bundle: f.Bundle})
 		if err != nil {
 			return nil, err
 		}
@@ -266,7 +261,7 @@ func Drift(root string, lock Lock) ([]string, error) {
 		switch {
 		case !ok:
 			out = append(out, label+": missing")
-		case tree.SHA([]byte(cur)) != f.SHA256:
+		case cur != f.Digest():
 			out = append(out, label+": modified")
 		}
 	}

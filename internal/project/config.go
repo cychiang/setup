@@ -96,7 +96,8 @@ func (l Lock) DevBundles() []string {
 // LockFile covers a whole file, or for AGENTS.md and CLAUDE.md the managed block of Bundle.
 type LockFile struct {
 	Path   string `json:"path"`
-	SHA256 string `json:"sha256"`
+	SHA256 string `json:"sha256,omitempty"`
+	Link   string `json:"link,omitempty"`
 	Bundle string `json:"bundle"`
 }
 
@@ -159,6 +160,31 @@ func saveLock(root string, l Lock) error {
 		return nil
 	}
 	return writeAtomic(p, data)
+}
+
+// linkAtomic points the symlink at p to target. It builds the link under a temp
+// name in the same directory and renames it into place. A correct link needs no call.
+func linkAtomic(p, target string) error {
+	dir := filepath.Dir(p)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	var tmp string
+	for i := 0; ; i++ {
+		tmp = filepath.Join(dir, fmt.Sprintf(".setup-tmp-%d-%d", os.Getpid(), i))
+		err := os.Symlink(target, tmp)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, fs.ErrExist) || i > 100 {
+			return err
+		}
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func writeAtomic(p string, data []byte) error {

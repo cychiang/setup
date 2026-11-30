@@ -321,3 +321,24 @@ func withVersion(c archive.Content, major int) archive.Content {
 	c.Manifest.Version = semver.Version{Major: major}
 	return c
 }
+
+func TestForeignSymlinkInTargetPathIsRefused(t *testing.T) {
+	e := standard(t)
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(e.root, ".agents")); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	cfg := project.Config{Catalog: e.catalog, Bundles: []string{"finance"}}
+	_, err := project.Install(e.root, cfg, e.st, project.Options{Force: true})
+	if err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("err = %v, want a refusal naming the symlink", err)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
+		t.Fatalf("wrote through the link into %v", entries)
+	}
+	for _, p := range []string{"setup.lock", "AGENTS.md", ".claude"} {
+		if _, err := os.Lstat(filepath.Join(e.root, p)); err == nil {
+			t.Errorf("%s was written although the run was refused", p)
+		}
+	}
+}
