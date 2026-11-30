@@ -92,7 +92,7 @@ The released archive is the only interface between the two modes. Init mode has 
 | 18 | Implementation language is Go. | It produces one clean binary that ships easily. |
 | 19 | The tool never writes to user scope. The workbench skill lives in `base`. | Projects can't affect each other. |
 | 20 | Initialization starts with `base`. The agent then infers further bundles from inside the project. | No user-level skill is needed before init. |
-| 21 | Generated files are real copies and are committed. Secrets are referenced as `${ENV}`. | A clone works in any cloud sandbox. Cursor doesn't reliably follow symlinks. |
+| 21 | Generated files are committed. Secrets are referenced as `${ENV}`. Decision 30 replaces the original "real copies, no symlinks" rule. | A clone works in any cloud sandbox. |
 | 22 | Releases are self-contained archives with checksums. | Init in a sandbox is one download per bundle, and upstream changes can't break it. |
 | 23 | `bundle release` runs a security gate. | Skills are text that steers agents, so they are checked before release. |
 | 24 | Init should run before the session through each agent's setup step (deferred). Init can also run mid-session and print an activation note. | Instructions and MCP changes aren't picked up mid-session. |
@@ -101,6 +101,7 @@ The released archive is the only interface between the two modes. Init mode has 
 | 27 | Dev builds run the release security gate. External scanners only warn. Third-party skills use the `sources.lock` pins. | Dev mode is not a way around the gate or the pins. |
 | 28 | Bundle instructions live only in AGENTS.md. CLAUDE.md holds a plain `@AGENTS.md` line and no markers. | Claude Code loads CLAUDE.md in preference to AGENTS.md and expands `@path` imports, so writing blocks to both files made Claude read every instruction twice. A created CLAUDE.md is tracked whole in `setup.lock`. A CLAUDE.md the user wrote gets the line prepended once and stays untracked. One that already imports AGENTS.md is untouched. Older installs migrate on the next init or update. |
 | 29 | `setup list` shows the bundles in the project's active catalog and what is installed. | The agent proposes bundles from live catalog data, not a table baked into a skill that goes stale. Released catalogs are read from the latest manifest, so the manifest carries the description. |
+| 30 | Each skill has one real copy in `.agents/skills/<name>/`. `.claude/skills/<name>` is a relative symlink `../../.agents/skills/<name>`, one per skill. The lock records `link: <target>` for these entries. | Two real copies were redundant. Claude Code 2.1.332 does not load `.agents/skills` (tested with `claude -p`), but it does load a per-skill symlink (tested, and documented: a skill entry can be a symlink to a directory elsewhere on disk). Codex reads only `.agents/skills` and follows symlinks. Cursor reads `.agents/skills` natively and `.claude/skills` for compatibility. A whole-directory link `.claude/skills -> ../.agents/skills` is undocumented, so it is not used. Setup refuses to write through any symlink it did not create, deletes with `os.Remove` on a link and never follows one, and reports a link that was replaced, retargeted or removed as drift. A clone with `core.symlinks=false` checks a link out as a text file, which `setup check` reports. |
 
 ### Merge rules (init mode)
 
@@ -182,15 +183,15 @@ instructions/*.md
 
 ```
 setup.yaml       # catalog location + selected bundles (+ disable list)
-setup.lock       # bundle -> version + archive sha256 + per-file hashes (dev bundles: source dev, no sha256)
+setup.lock       # format_version 2: bundle -> version + archive sha256; per-file sha256, or link: <target> for a symlink (dev bundles: source dev, no sha256)
 setup.local.yaml # dev_catalog: absolute path of a linked source catalog; gitignored, never committed
-.claude/skills/<name>/...     # copies, for Claude Code
-.agents/skills/<name>/...     # copies, for Codex and Cursor
+.agents/skills/<name>/...     # the real skill copy, for Codex and Cursor
+.claude/skills/<name>         # symlink to ../../.agents/skills/<name>, for Claude Code
 AGENTS.md                     # one managed block per bundle, between <!-- setup:begin <bundle> --> markers
 CLAUDE.md                     # `@AGENTS.md` import; whole file tracked only when setup created it
 ```
 
-Instructions are written into managed blocks of AGENTS.md, so text outside the markers is never modified. CLAUDE.md is only the line `@AGENTS.md`. `setup check` fails if any generated file differs from what `setup.lock` describes.
+Instructions are written into managed blocks of AGENTS.md, so text outside the markers is never modified. CLAUDE.md is only the line `@AGENTS.md`. `setup check` fails if any generated file or link differs from what `setup.lock` describes. A version 1 lock is read as is and rewritten as version 2 on the next init or update.
 
 ## CLI (MVP)
 
@@ -240,7 +241,7 @@ The first test project is `stock-analysis`, initialized as `base + finance + con
 ## Tests to run first
 
 1. Whether APM resolves a dependency-only bundle into each agent's layout. If it can't, build mode resolves sources directly with git, which the design allows.
-2. Whether Cursor shows skills twice when they are written to both `.claude/skills` and `.agents/skills`.
+2. Whether Cursor shows skills twice when they are visible through both `.claude/skills` (as links) and `.agents/skills`.
 3. Whether a Claude Code cloud session can download from the private `setup` releases.
 
 ## Catalog resolution

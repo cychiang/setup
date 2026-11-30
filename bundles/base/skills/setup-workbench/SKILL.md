@@ -11,11 +11,11 @@ description: "Use the setup CLI from inside a project to add, remove, update and
 
 - `setup.yaml` lists the catalog and the selected bundles. It is the source of truth for what the project uses.
 - `setup.lock` pins each bundle to a version, an archive sha256 and per-file hashes.
-- `.claude/skills/<name>/` and `.agents/skills/<name>/` hold generated copies of each skill.
+- `.agents/skills/<name>/` holds the generated copy of each skill. `.claude/skills/<name>` is a symlink to it for Claude Code.
 - `AGENTS.md` holds one generated block per bundle between `<!-- setup:begin <bundle> -->` markers. It is the single source of instructions for every agent.
 - `CLAUDE.md` only imports it with an `@AGENTS.md` line. Put project rules in `AGENTS.md` outside the markers.
 
-Never edit generated skill copies or text inside the markers. `setup check` fails on any drift. Change behavior by changing bundles, or write project rules outside the markers.
+Never edit generated skill files (editing through the link changes the `.agents` copy) or text inside the markers. `setup check` fails on any drift. Change behavior by changing bundles, or write project rules outside the markers.
 
 ## Commands
 

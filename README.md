@@ -23,7 +23,7 @@ A bundle covers one concern, such as finance knowledge or producing PDF reports.
 - **Bundles** belong to one of three layers. `base` goes into every project. A **domain** bundle holds subject knowledge, such as `finance`. A **type** bundle covers a way of working, such as `pdf-reports`. A project uses `base` plus any number of domain bundles and any number of type bundles.
 - **Skills** in a bundle are either your own or individual skills picked from registered third-party repos. Every third-party source is pinned to one commit, which all bundles share.
 - **Releases** are reproducible `.tar.gz` archives with a checksum. A security gate must pass before a release is written.
-- **Projects** get real copies of each skill in `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex and Cursor). Instructions go into managed blocks in `AGENTS.md`, the single source for every agent. `CLAUDE.md` holds only an `@AGENTS.md` import, so Claude Code loads each instruction once. Everything is pinned in `setup.lock`. Commit these files, so that a fresh clone works with no install step.
+- **Projects** get one real copy of each skill in `.agents/skills/` (Codex and Cursor) and a symlink to it in `.claude/skills/` (Claude Code). Instructions go into managed blocks in `AGENTS.md`, the single source for every agent. `CLAUDE.md` holds only an `@AGENTS.md` import, so Claude Code loads each instruction once. Everything is pinned in `setup.lock`. Commit these files, so that a fresh clone works with no install step.
 - **Nothing is written at user scope.** `setup` never touches `~/.claude`, `~/.agents` or `~/.cursor`, so projects cannot affect each other.
 
 ## Install
