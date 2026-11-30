@@ -226,3 +226,38 @@ func TestInitWarnsOutsideAGitWorkTree(t *testing.T) {
 		t.Fatalf("inside git: exit %d, stderr %q", code, errs)
 	}
 }
+
+func lines(n int) string {
+	return strings.Repeat("- a rule\n", n)
+}
+
+func TestInstructionSizeWarningsAreShownButNeverBlock(t *testing.T) {
+	e := newDevEnv(t)
+
+	write(t, e.work, "bundles/finance/instructions/rules.md", lines(15))
+	if code, out, errs := run(t, e.work, "bundle", "check"); code != 0 || strings.Contains(out, "instructions-size") {
+		t.Fatalf("15 lines is within the limit: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
+	}
+
+	write(t, e.work, "bundles/finance/instructions/rules.md", lines(16))
+	code, out, errs := run(t, e.work, "bundle", "check", "finance")
+	if code != 0 || !strings.Contains(out, "medium [instructions-size] finance/instructions") || !strings.Contains(out, "16 lines") {
+		t.Fatalf("one bundle over 15 lines must warn: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
+	}
+	if strings.Contains(out, "catalog/instructions") {
+		t.Fatalf("the catalog total is only 17 lines:\n%s", out)
+	}
+}
+
+func TestCatalogInstructionTotalOver60Warns(t *testing.T) {
+	e := newDevEnv(t)
+	for _, name := range []string{"alpha", "beta", "gamma", "delta"} {
+		mustRun(t, e.work, "bundle", "new", name, "--layer", "type")
+		write(t, e.work, "bundles/"+name+"/instructions/rules.md", lines(15))
+	}
+	code, out, errs := run(t, e.work, "bundle", "check")
+	if code != 0 || !strings.Contains(out, "medium [instructions-size] catalog/instructions") ||
+		!strings.Contains(out, "200-line target") || strings.Contains(out, "alpha/instructions") {
+		t.Fatalf("a 61 line total must warn once and only for the catalog: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
+	}
+}

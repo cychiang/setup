@@ -188,6 +188,11 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 			}
 		}
 	}
+	sizes, err := b.instructionSizeFindings()
+	if err != nil {
+		return rep, nil, err
+	}
+	rep.Findings = append(rep.Findings, sizes...)
 	ext, missing, err := scan.RunExternal(stage)
 	if err != nil {
 		return rep, nil, err
@@ -205,6 +210,56 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("external scanner %s not found on PATH", m))
 	}
 	return rep, resolved, nil
+}
+
+// Instruction budgets. AGENTS.md loads into every session and Claude Code targets
+// under 200 lines for it, so the bundles together must leave room for the project's own rules.
+const (
+	MaxBundleInstructionLines  = 15
+	MaxCatalogInstructionLines = 60
+)
+
+// RuleInstructionsSize names the findings about instruction length. They are medium,
+// so they are shown and never block.
+const RuleInstructionsSize = "instructions-size"
+
+// instructionLines counts the lines a bundle adds to AGENTS.md: each file
+// trimmed, with a blank line between files.
+func instructionLines(in tree.Tree) int {
+	n := 0
+	for _, p := range in.Paths() {
+		text := strings.TrimSpace(string(in[p]))
+		if text == "" {
+			continue
+		}
+		if n > 0 {
+			n++
+		}
+		n += strings.Count(text, "\n") + 1
+	}
+	return n
+}
+
+func (b *Builder) instructionSizeFindings() ([]scan.Finding, error) {
+	var out []scan.Finding
+	total := 0
+	for _, bd := range b.Catalog.Bundles {
+		in, err := readInstructions(filepath.Join(b.Catalog.BundleDir(bd.Name), "instructions"))
+		if err != nil {
+			return nil, err
+		}
+		n := instructionLines(in)
+		total += n
+		if n > MaxBundleInstructionLines {
+			out = append(out, scan.Finding{RuleID: RuleInstructionsSize, Severity: scan.Medium, Skill: bd.Name, Path: "instructions",
+				Msg: fmt.Sprintf("%d lines, over the %d line limit for one bundle; AGENTS.md loads every session, so move procedures into a skill", n, MaxBundleInstructionLines)})
+		}
+	}
+	if total > MaxCatalogInstructionLines {
+		out = append(out, scan.Finding{RuleID: RuleInstructionsSize, Severity: scan.Medium, Skill: "catalog", Path: "instructions",
+			Msg: fmt.Sprintf("all bundles together add %d lines, over %d; that leaves too little room for the project's own rules under Claude Code's 200-line target", total, MaxCatalogInstructionLines)})
+	}
+	return out, nil
 }
 
 func stageSkill(stage, name string, files tree.Tree) error {

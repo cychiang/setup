@@ -24,7 +24,11 @@ type Finding struct {
 }
 
 func (f Finding) String() string {
-	s := fmt.Sprintf("%s [%s] %s/%s:%d %s", f.Severity, f.RuleID, f.Skill, f.Path, f.Line, f.Msg)
+	where := f.Skill + "/" + f.Path
+	if f.Line > 0 {
+		where += fmt.Sprintf(":%d", f.Line)
+	}
+	s := fmt.Sprintf("%s [%s] %s %s", f.Severity, f.RuleID, where, f.Msg)
 	if f.SkillSHA256 != "" {
 		s += " (skill sha256 " + f.SkillSHA256 + ")"
 	}
