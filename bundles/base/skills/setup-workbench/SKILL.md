@@ -1,6 +1,6 @@
 ---
 name: setup-workbench
-description: "Use the setup CLI from inside a project to add, remove, update and check skill bundles (base, domain and type layers). Use when the project has a setup.yaml or setup.lock, when the user asks for new skills, instructions or capabilities for this project, when a task falls in a domain or way of working the project has no bundle for, or right after setup init or setup add ran in this session."
+description: "Use the setup CLI from inside a project to add, remove, update and check skill bundles (base, domain and type layers). Use when the user asks to add, remove or update skills or bundles, or to change or edit generated files (skill folders, the setup block in AGENTS.md, setup.lock), when the project has a setup.yaml or setup.lock, when a task falls in a domain or way of working the project has no bundle for, or right after setup init or setup add ran in this session."
 ---
 
 # Setup workbench
@@ -12,10 +12,10 @@ description: "Use the setup CLI from inside a project to add, remove, update and
 - `setup.yaml` lists the catalog and the selected bundles. It is the source of truth for what the project uses.
 - `setup.lock` pins each bundle to a version, an archive sha256 and per-file hashes.
 - `.agents/skills/<name>/` holds the generated copy of each skill. `.claude/skills/<name>` is a symlink to it for Claude Code.
-- `AGENTS.md` holds one generated block per bundle between `<!-- setup:begin <bundle> -->` markers. It is the single source of instructions for every agent.
+- `AGENTS.md` holds one generated block between `<!-- setup:begin -->` and `<!-- setup:end -->` that carries every installed bundle's instructions, each under its own heading. It is the single source of instructions for every agent. The project's own overview, commands and rules go above or below the block.
 - `CLAUDE.md` only imports it with an `@AGENTS.md` line. Put project rules in `AGENTS.md` outside the markers.
 
-Never edit generated skill files (editing through the link changes the `.agents` copy) or text inside the markers. `setup check` fails on any drift. Change behavior by changing bundles, or write project rules outside the markers.
+This project's skills and instructions come from the bundles listed in `setup.yaml`. Never edit generated skill files (editing through the link changes the `.agents` copy) or text inside the markers, because the next `setup update` overwrites it and `setup check` fails on any drift. To change behavior, add, remove or update a bundle with the commands below, or write project rules outside the markers.
 
 ## Commands
 
