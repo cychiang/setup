@@ -3,6 +3,8 @@ package project
 import (
 	"fmt"
 	"strings"
+
+	"github.com/cychiang/setup/internal/catalog"
 )
 
 // The marker format is a versioned contract. Setup owns one block in AGENTS.md.
@@ -16,7 +18,7 @@ const (
 
 	// managedBundle is the lock's bundle field for the one block. The block
 	// belongs to the tool, not to a bundle, so no bundle name fits.
-	managedBundle = "setup"
+	managedBundle = catalog.ReservedBundle
 
 	managedNote = "<!-- Managed by setup from setup.yaml. Edit outside this block; changes inside are overwritten. -->"
 

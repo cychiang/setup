@@ -26,7 +26,7 @@ cd "$ROOT"
 go build -trimpath -o "$SETUP" ./cmd/setup || fail "build binary"
 pass "build binary"
 
-expect_code 0 "source sync" "$SETUP" source sync
+PINS=$(cat bundles/sources.lock)
 expect_code 0 "bundle check" "$SETUP" bundle check
 
 mkdir "$WORK/A" "$WORK/B"
@@ -120,3 +120,6 @@ pass "dev update shows the catalog edit"
 expect_code 0 "unlink to the released dist" "$SETUP" unlink --catalog "$WORK/A"
 [ ! -e setup.local.yaml ] || fail "unlink left setup.local.yaml"
 expect_code 0 "check after unlink" "$SETUP" check
+
+[ "$(cat "$ROOT/bundles/sources.lock")" = "$PINS" ] || fail "e2e changed bundles/sources.lock"
+pass "sources.lock unchanged (pinned commits are fetched on demand)"

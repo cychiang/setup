@@ -75,7 +75,6 @@ To build the bundles and initialize a project from the local archives:
 
 ```sh
 cd setup
-setup source sync                       # fetch pinned third-party sources
 setup bundle check                      # validate every bundle
 for b in base finance concise-explaining diagrams-and-charts pdf-reports; do
   setup bundle release "$b" --out dist --allow-missing-scanners

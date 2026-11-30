@@ -151,8 +151,8 @@ func bundleCmd(args []string, env Env) error {
 		if err != nil {
 			return err
 		}
-		if !catalog.ValidName(pos[0]) {
-			return fmt.Errorf("invalid bundle name %q", pos[0])
+		if !catalog.ValidBundleName(pos[0]) {
+			return fmt.Errorf("invalid bundle name %q (lowercase words joined by hyphens; %q is reserved)", pos[0], catalog.ReservedBundle)
 		}
 		if _, ok := c.Bundle(pos[0]); ok {
 			return fmt.Errorf("bundle %q already exists", pos[0])

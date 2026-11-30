@@ -16,6 +16,11 @@ var nameRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func ValidName(s string) bool { return len(s) <= 64 && nameRe.MatchString(s) }
 
+// ReservedBundle is the owner name setup.lock gives the AGENTS.md block, so no bundle may use it.
+const ReservedBundle = "setup"
+
+func ValidBundleName(s string) bool { return ValidName(s) && s != ReservedBundle }
+
 // SkillRef is exactly one of Local or Remote.
 type SkillRef interface {
 	SkillName() string
@@ -64,7 +69,7 @@ func ParseBundle(data []byte) (Bundle, error) {
 	if err := dec.Decode(&raw); err != nil {
 		return Bundle{}, fmt.Errorf("bundle.yaml: %w", err)
 	}
-	if !ValidName(raw.Name) {
+	if !ValidBundleName(raw.Name) {
 		return Bundle{}, fmt.Errorf("bundle.yaml: invalid bundle name %q", raw.Name)
 	}
 	b := Bundle{Name: raw.Name, Layer: raw.Layer, Version: raw.Version, Description: raw.Description, Suggests: raw.Suggests}
