@@ -296,6 +296,15 @@ func bundleRelease(env Env, catFlag, name, out string, allowMissing, publish boo
 	if !filepath.IsAbs(out) {
 		out = filepath.Join(env.Dir, out)
 	}
+	if publish {
+		bd, ok := c.Bundle(name)
+		if !ok {
+			return fmt.Errorf("unknown bundle %q", name)
+		}
+		if err := build.CheckUnpublished(env.forge(), bd); err != nil {
+			return err
+		}
+	}
 	rel, rep, err := (&build.Builder{Catalog: c, Fetcher: f}).Release(name, build.ReleaseOptions{OutDir: out, AllowMissingScanners: allowMissing, Mtime: mtime})
 	for _, fd := range rep.Findings {
 		fmt.Fprintln(env.Err, fd)
@@ -306,7 +315,7 @@ func bundleRelease(env Env, catFlag, name, out string, allowMissing, publish boo
 	fmt.Fprintf(env.Out, "%s\nsha256 %s\n", rel.Archive, rel.SHA256)
 	if publish {
 		bd, _ := c.Bundle(name)
-		return build.Publish(bd, rel)
+		return build.Publish(env.forge(), bd, rel)
 	}
 	return nil
 }

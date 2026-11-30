@@ -326,7 +326,16 @@ func (b *Builder) Release(name string, opt ReleaseOptions) (Released, Report, er
 	file := archive.FileName(bd.Name, bd.Version)
 	out := Released{Archive: filepath.Join(opt.OutDir, file), SHA256: tree.SHA(buf.Bytes())}
 	out.SumFile = out.Archive + ".sha256"
-	if err := os.WriteFile(out.Archive, buf.Bytes(), 0o644); err != nil {
+	// A version names one set of bytes. Refuse to put different bytes under a name that is taken.
+	switch existing, err := os.ReadFile(out.Archive); {
+	case err == nil && tree.SHA(existing) != out.SHA256:
+		return Released{}, rep, fmt.Errorf("%s already exists with different content; bump the version of bundle %s in bundle.yaml instead of overwriting a release", out.Archive, bd.Name)
+	case err == nil:
+	case os.IsNotExist(err):
+		if err := os.WriteFile(out.Archive, buf.Bytes(), 0o644); err != nil {
+			return Released{}, rep, err
+		}
+	default:
 		return Released{}, rep, err
 	}
 	if err := os.WriteFile(out.SumFile, []byte(out.SHA256+"  "+file+"\n"), 0o644); err != nil {
@@ -345,12 +354,54 @@ func countHigh(fs []scan.Finding) int {
 	return n
 }
 
-// Publish creates the GitHub release <bundle>/v<version> with the gh CLI.
-func Publish(bd catalog.Bundle, r Released) error {
-	tag := fmt.Sprintf("%s/v%s", bd.Name, bd.Version)
-	cmd := exec.Command("gh", "release", "create", tag, r.Archive, r.SumFile, "--title", tag, "--notes", bd.Description, "--latest=false")
-	if out, err := cmd.CombinedOutput(); err != nil {
+// Tag is the release tag of a bundle version.
+func Tag(bd catalog.Bundle) string { return fmt.Sprintf("%s/v%s", bd.Name, bd.Version) }
+
+// Forge is the place releases are published to.
+type Forge interface {
+	// HasRelease reports whether a release with this tag exists.
+	HasRelease(tag string) (bool, error)
+	CreateRelease(tag, notes string, files ...string) error
+}
+
+// GitHub publishes through the gh CLI.
+type GitHub struct{}
+
+func (GitHub) HasRelease(tag string) (bool, error) {
+	out, err := exec.Command("gh", "release", "view", tag).CombinedOutput()
+	switch {
+	case err == nil:
+		return true, nil
+	case strings.Contains(string(out), "release not found"):
+		return false, nil
+	default:
+		return false, fmt.Errorf("gh release view %s: %w: %s", tag, err, strings.TrimSpace(string(out)))
+	}
+}
+
+func (GitHub) CreateRelease(tag, notes string, files ...string) error {
+	args := append([]string{"release", "create", tag}, files...)
+	args = append(args, "--title", tag, "--notes", notes, "--latest=false")
+	if out, err := exec.Command("gh", args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("gh release create %s: %w: %s", tag, err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// CheckUnpublished fails when the bundle version already has a release.
+func CheckUnpublished(f Forge, bd catalog.Bundle) error {
+	tag := Tag(bd)
+	exists, err := f.HasRelease(tag)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("release %s already exists; bump the version of bundle %s in bundle.yaml", tag, bd.Name)
+	}
+	return nil
+}
+
+// Publish creates the release <bundle>/v<version>.
+func Publish(f Forge, bd catalog.Bundle, r Released) error {
+	return f.CreateRelease(Tag(bd), bd.Description, r.Archive, r.SumFile)
 }
