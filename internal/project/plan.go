@@ -8,35 +8,48 @@ import (
 
 	"github.com/cychiang/setup/internal/archive"
 	"github.com/cychiang/setup/internal/catalog"
+	"github.com/cychiang/setup/internal/tree"
 )
 
-// Skill roots, one per agent family. Both get real copies.
-var SkillRoots = []string{".claude/skills", ".agents/skills"}
+// AgentsSkills holds the only real copy of every skill. Codex and Cursor read it
+// directly. ClaudeSkills holds one relative symlink per skill that points into it,
+// because Claude Code does not read .agents/skills.
+const (
+	AgentsSkills = ".agents/skills"
+	ClaudeSkills = ".claude/skills"
+)
 
+var SkillRoots = []string{ClaudeSkills, AgentsSkills}
+
+// skillLink is the symlink target for ClaudeSkills/<skill>, relative to its directory.
+func skillLink(skill string) string { return "../../" + AgentsSkills + "/" + skill }
+
+// PlanFile is the desired state of one path: a file with Data, or a symlink
+// to Link when Link is set.
 type PlanFile struct {
 	Data   []byte
+	Link   string
 	Bundle string
 }
 
-type Block struct {
+func (f PlanFile) lockEntry(path, bundle string) LockFile {
+	if f.Link != "" {
+		return LockFile{Path: path, Link: f.Link, Bundle: bundle}
+	}
+	return LockFile{Path: path, SHA256: tree.SHA(f.Data), Bundle: bundle}
+}
+
+// Section is one bundle's instructions.
+type Section struct {
 	Bundle string
 	Body   string
 }
 
-// Plan is the desired tree: whole files by path and the bundle blocks in layer
-// order. Blocks belong to AGENTS.md; CLAUDE.md's blocks are decided in Apply.
+// Plan is the desired tree: files and symlinks by path, and each bundle's
+// instructions in layer order. The sections together make the one managed block of AGENTS.md.
 type Plan struct {
-	Files  map[string]PlanFile
-	Blocks []Block
-}
-
-func isBlockFile(p string) bool {
-	for _, f := range BlockFiles {
-		if f == p {
-			return true
-		}
-	}
-	return false
+	Files    map[string]PlanFile
+	Sections []Section
 }
 
 // MakePlan merges bundles by the fixed merge rules. It is pure.
@@ -97,10 +110,9 @@ func MakePlan(contents []archive.Content, disable []string) (Plan, error) {
 				continue
 			}
 			for rel, data := range files {
-				for _, root := range SkillRoots {
-					p.Files[path.Join(root, skill, rel)] = PlanFile{Data: data, Bundle: name}
-				}
+				p.Files[path.Join(AgentsSkills, skill, rel)] = PlanFile{Data: data, Bundle: name}
 			}
+			p.Files[path.Join(ClaudeSkills, skill)] = PlanFile{Link: skillLink(skill), Bundle: name}
 		}
 		var parts []string
 		for _, f := range c.Instructions.Paths() {
@@ -109,7 +121,7 @@ func MakePlan(contents []archive.Content, disable []string) (Plan, error) {
 			}
 		}
 		if len(parts) > 0 {
-			p.Blocks = append(p.Blocks, Block{Bundle: name, Body: strings.Join(parts, "\n\n")})
+			p.Sections = append(p.Sections, Section{Bundle: name, Body: strings.Join(parts, "\n\n")})
 		}
 	}
 	return p, nil

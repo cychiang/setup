@@ -26,7 +26,7 @@ cd "$ROOT"
 go build -trimpath -o "$SETUP" ./cmd/setup || fail "build binary"
 pass "build binary"
 
-expect_code 0 "source sync" "$SETUP" source sync
+PINS=$(cat bundles/sources.lock)
 expect_code 0 "bundle check" "$SETUP" bundle check
 
 mkdir "$WORK/A" "$WORK/B"
@@ -56,19 +56,27 @@ expect_code 0 "init" "$SETUP" init --bundles "$ALL_CSV" --catalog "$WORK/A" --ye
 
 grep -q '^my own line$' AGENTS.md || fail "user line lost from AGENTS.md"
 pass "user line survives in AGENTS.md"
-[ "$(grep -c '^<!-- setup:begin ' AGENTS.md)" -eq 5 ] || fail "AGENTS.md should hold 5 bundle blocks"
+[ "$(grep -c '^<!-- setup:begin' AGENTS.md)" -eq 1 ] || fail "AGENTS.md should hold exactly one setup:begin"
+[ "$(grep -c '^<!-- setup:end' AGENTS.md)" -eq 1 ] || fail "AGENTS.md should hold exactly one setup:end"
+for h in "General conventions" "Finance rules" "Explaining" "Diagrams and charts" "PDF reports"; do
+	grep -q "^## $h\$" AGENTS.md || fail "AGENTS.md lacks the $h heading"
+done
 grep -q '^@AGENTS.md$' CLAUDE.md || fail "CLAUDE.md lacks the @AGENTS.md import"
 [ "$(cat CLAUDE.md)" = "@AGENTS.md" ] || fail "CLAUDE.md should hold only the import"
 ! grep -q 'setup:begin finance' CLAUDE.md || fail "CLAUDE.md repeats a bundle block"
-pass "AGENTS.md has 5 bundle blocks, CLAUDE.md only the import"
-for dir in .claude/skills .agents/skills; do
-	for s in setup-workbench money-precision financial-statements concise-explaining diagrams-and-charts pdf-reports; do
-		[ -f "$dir/$s/SKILL.md" ] || fail "$dir/$s/SKILL.md missing"
-	done
-	count=$(find "$dir" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
-	[ "$count" -eq 6 ] || fail "$dir has $count skills, want 6"
-	pass "$dir has the 6 expected skills"
+pass "AGENTS.md has one managed block with all 5 bundle headings, CLAUDE.md only the import"
+for s in setup-workbench money-precision financial-statements concise-explaining diagrams-and-charts pdf-reports; do
+	[ -f ".agents/skills/$s/SKILL.md" ] || fail ".agents/skills/$s/SKILL.md missing"
+	[ -L ".claude/skills/$s" ] || fail ".claude/skills/$s is not a symlink"
+	[ "$(readlink ".claude/skills/$s")" = "../../.agents/skills/$s" ] || fail ".claude/skills/$s points to $(readlink ".claude/skills/$s")"
+	[ -f ".claude/skills/$s/SKILL.md" ] || fail ".claude/skills/$s/SKILL.md does not resolve through the link"
 done
+count=$(find .agents/skills -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
+[ "$count" -eq 6 ] || fail ".agents/skills has $count skills, want 6"
+count=$(find .claude/skills -mindepth 1 -maxdepth 1 -type l | wc -l | tr -d ' ')
+[ "$count" -eq 6 ] || fail ".claude/skills has $count links, want 6"
+[ -z "$(find .claude/skills -type f)" ] || fail "regular files under .claude/skills: $(find .claude/skills -type f)"
+pass ".agents/skills holds 6 real skills and .claude/skills holds 6 links to them, no regular files"
 
 expect_code 0 "check after init" "$SETUP" check
 expect_code 0 "list" "$SETUP" list --json
@@ -82,8 +90,8 @@ touched=$(find . -path ./.git -prune -o -type f -newer "$WORK/marker" -print)
 [ -z "$touched" ] || fail "rerun init touched: $touched"
 pass "rerun init changed no file mtimes"
 
-DRIFTED=.claude/skills/money-precision/SKILL.md
-printf '\nlocal edit\n' >>"$DRIFTED"
+DRIFTED=.agents/skills/money-precision/SKILL.md
+printf '\nlocal edit\n' >>.claude/skills/money-precision/SKILL.md
 expect_code 1 "check detects drift" "$SETUP" check
 grep -q "$DRIFTED" "$WORK/out.txt" || { cat "$WORK/out.txt" >&2; fail "check output does not name $DRIFTED"; }
 pass "check names $DRIFTED"
@@ -112,3 +120,6 @@ pass "dev update shows the catalog edit"
 expect_code 0 "unlink to the released dist" "$SETUP" unlink --catalog "$WORK/A"
 [ ! -e setup.local.yaml ] || fail "unlink left setup.local.yaml"
 expect_code 0 "check after unlink" "$SETUP" check
+
+[ "$(cat "$ROOT/bundles/sources.lock")" = "$PINS" ] || fail "e2e changed bundles/sources.lock"
+pass "sources.lock unchanged (pinned commits are fetched on demand)"

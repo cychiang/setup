@@ -92,7 +92,9 @@ Keep bundles small. One to three skills per bundle is a good size.
 
 ### 5. Add instructions (optional)
 
-Put short Markdown snippets in `bundles/<bundle>/instructions/*.md`. Init places each bundle's snippets in a labelled block in the project's `AGENTS.md`. Claude Code reads it through the import in `CLAUDE.md`. Don't add `setup:begin` markers yourself, because the tool writes them.
+Put short Markdown snippets in `bundles/<bundle>/instructions/*.md`. Init puts each bundle's snippets, under the bundle's own heading, into the one managed block of the project's `AGENTS.md`. Claude Code reads it through the import in `CLAUDE.md`. Don't add `setup:begin` markers yourself, because the tool writes them.
+
+AGENTS.md loads into every session, and Claude Code aims for under 200 lines in it, so keep instructions short. State only what the agent cannot infer from the code, and put procedures in a skill. `bundle check` warns when one bundle's instructions pass 15 lines, or when all bundles together pass 60, so the project keeps room for its own rules.
 
 ### 6. Check the catalog
 
@@ -107,7 +109,7 @@ setup bundle check finance    # one bundle
 - **Hidden Unicode.** The file contains invisible or bidirectional characters, tag characters, variation selectors, or a byte order mark (BOM) that isn't at the start of the file.
 - **Dangerous patterns.** The file contains `curl ... | sh`, a long base64 blob, or a line starting with `` !` ``.
 
-`bundle check` also prints medium findings, which never fail the check or block a release or a dev install. A relative Markdown link or image that leaves the skill folder (such as `../../CONNECTORS.md`), or points at a file the skill does not contain, is one. It works in the source repo and breaks in an installed project. Fix the link, or suppress the finding with rule `skill-link`.
+`bundle check` also prints medium findings, which never fail the check or block a release or a dev install. A relative Markdown link or image that leaves the skill folder (such as `../../CONNECTORS.md`), or points at a file the skill does not contain, is one. It works in the source repo and breaks in an installed project. Fix the link, or suppress the finding with rule `skill-link`. Instructions over the line budgets of step 5 are another medium finding, rule `instructions-size`.
 
 If Gitleaks or skill-scanner is on your PATH, `bundle check` runs it too. When one of them is missing, `check` prints a warning.
 
@@ -130,10 +132,10 @@ Bump `version` in `bundle.yaml` whenever the bundle's content changes. Then rele
 setup bundle release finance --out dist
 ```
 
-This writes `dist/finance-0.1.0.tar.gz` and `dist/finance-0.1.0.tar.gz.sha256`. The same input always produces the same bytes. The release step runs the full check first and writes nothing if the check fails.
+This writes `dist/finance-0.1.0.tar.gz` and `dist/finance-0.1.0.tar.gz.sha256`. The same input always produces the same bytes. The release step runs the full check first and writes nothing if the check fails. A version names one set of bytes: if `dist/finance-0.1.0.tar.gz` already exists with different content, the release fails and asks you to bump the version. Identical content is a no-op.
 
 - If an external scanner is missing, the release fails. Pass `--allow-missing-scanners` to release anyway.
-- Pass `--publish` to also create a GitHub release tagged `finance/v0.1.0`, using `gh`. Projects can then use `--catalog github:cychiang/setup`.
+- Pass `--publish` to also create a GitHub release tagged `finance/v0.1.0`, using `gh`. It fails before building if that tag already exists, so bump the version first. Projects can then use `--catalog github:cychiang/setup`.
 
 ### 8. Try edits in a project with dev mode
 
@@ -201,13 +203,46 @@ Init writes the following files:
 | File | Purpose |
 |---|---|
 | `setup.yaml` | The catalog and the bundles you chose. |
-| `setup.lock` | The version of each bundle, its archive checksum and a hash of every generated file. |
-| `.claude/skills/<name>/` | Skill copies for Claude Code. |
-| `.agents/skills/<name>/` | Skill copies for Codex and Cursor. |
-| `AGENTS.md` | The single source of instructions for Codex, Cursor and Claude Code. One managed block per bundle, between `<!-- setup:begin <bundle> -->` and `<!-- setup:end <bundle> -->`. Text outside the blocks is never changed. |
+| `setup.lock` | The version of each bundle, its archive checksum and a hash of every generated file, or the target of every generated link. |
+| `.agents/skills/<name>/` | The only real copy of each skill. Codex and Cursor read it directly. |
+| `.claude/skills/<name>` | A relative symlink to `../../.agents/skills/<name>`, one per skill, for Claude Code. Setup creates and removes these links. Editing a skill through one edits the `.agents` copy. |
+| `AGENTS.md` | The single source of instructions for Codex, Cursor and Claude Code. Setup owns one block, between `<!-- setup:begin -->` and `<!-- setup:end -->`, that holds every installed bundle's instructions, each under its own heading. Text outside the block is never changed. See the layout below. |
 | `CLAUDE.md` | Holds only `@AGENTS.md`, so Claude Code loads the shared instructions once. Created when absent, and then tracked in `setup.lock`. If your own `CLAUDE.md` has no such line, init prepends it once and leaves the rest of the file yours. If it already has one, init leaves it alone. |
 
 Running init again with the same bundles changes nothing.
+
+A project installed by an older version has a real copy of each skill in `.claude/skills/<name>/`. The next `setup init` or `setup update` replaces each copy with the link and writes `setup.lock` in format 2. A copy with a hand edit or an extra file is a conflict, and `--force` replaces it.
+
+#### The AGENTS.md layout
+
+When AGENTS.md does not exist, init writes a short template for you above the block, then the block:
+
+```markdown
+# Project
+
+## Overview
+
+<!-- What this project is and who uses it. -->
+
+## Commands
+
+<!-- Exact build, test and lint commands. -->
+
+## Conventions
+
+<!-- Rules an agent cannot infer from the code. -->
+
+<!-- setup:begin -->
+<!-- Managed by setup from setup.yaml. Edit outside this block; changes inside are overwritten. -->
+
+## General conventions
+...
+<!-- setup:end -->
+```
+
+Fill in the template. Setup writes it once and never tracks or rewrites it. Put the project overview and the exact commands first, because they matter most to the agent, and list only rules it cannot infer from the code. If AGENTS.md already exists without the markers, init appends the block at the end and leaves your text as it is. Each later run replaces only the text between the markers. Bundle instructions stay inline because only Claude Code expands `@path` imports. Codex and Cursor do not.
+
+A project installed by an older version has one block per bundle in `AGENTS.md`, each marked with the bundle name. The next `setup init` or `setup update` replaces them with the single block at the place of the first old block, and removes the others. A block you edited by hand is a conflict, and `--force` replaces it. Until then `setup check` prints `run setup update to migrate this project to the current layout`.
 
 A project installed by an older version has every bundle block in `CLAUDE.md` too. The next `setup init` or `setup update` removes those blocks and adds the import. A block you edited by hand is a conflict, and `--force` replaces it.
 
@@ -277,8 +312,12 @@ A cloud agent clones the repo into a fresh sandbox. You can set up a project for
 |---|---|
 | `drift: <file>: modified` | A generated file was edited. Run `setup update --force` to restore it, or move the change into the bundle. |
 | `conflict (hand-edited): <file>` | `update`, `add` or `remove` refused to overwrite your edit. The fix is the same as for drift. |
+| `drift: .claude/skills/<name>: modified` on a Windows clone | Git checked the link out as a text file because `core.symlinks` is false. Claude Code then cannot load the skill. Run `git config core.symlinks true` and check the files out again, or run `setup update --force` to write the links. |
 | `warning: external scanner ... not found on PATH` | Install Gitleaks or skill-scanner, or pass `--allow-missing-scanners` when you release. |
 | `dev link active: ... run \`setup unlink\`` from `setup check` | The lock has bundles built from a local catalog. Run `setup unlink --catalog <dist-or-github:owner/repo>` to reinstall released bundles. Check passes afterwards. |
+| `run setup update to migrate this project to the current layout` from `setup check` | The project still has a layout an older version wrote: a version 1 lock, one `AGENTS.md` block per bundle, or skill copies in `.claude/skills`. Run `setup update`. A hand edit inside an old block or copy is a conflict, and `--force` replaces it. |
+| `medium [instructions-size] ...` from `bundle check`, release or a dev install | A bundle's instructions pass 15 lines, or all bundles together pass 60. It does not block anything. Move procedures into a skill and keep only short rules, so the project's own rules fit under Claude Code's 200-line target for AGENTS.md. |
+| `<file> already exists with different content` or `release <tag> already exists` from `bundle release` | A version names one set of bytes. Bump `version` in `bundle.yaml` and release again. |
 | `medium [skill-link] ...` from `bundle check`, release or a dev install | A link in a skill points outside the skill folder or at a missing file. It does not block anything. Fix the link, inline the content, or add a `security-allow.yaml` entry for rule `skill-link`. |
 | `GitHub API rate limit reached` from `list`, `init` or `update` | Anonymous GitHub API calls are limited to 60 an hour per IP, and shared sandboxes often use them up. Set `GH_TOKEN` or `GITHUB_TOKEN`, for example `GH_TOKEN=$(gh auth token) setup list`. |
 | A skill doesn't appear in the agent | Start a new session or chat. In Claude Code, `/reload-skills` also works. |

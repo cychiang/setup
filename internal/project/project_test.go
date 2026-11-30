@@ -45,11 +45,11 @@ func TestMergeRules(t *testing.T) {
 		blocks   []string
 	}{
 		{name: "layer order regardless of input order", in: []archive.Content{pdf, fin, base},
-			wantFile: []string{".claude/skills/pdf/SKILL.md", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance", "pdf-reports"}},
+			wantFile: []string{".agents/skills/pdf/SKILL.md", ".claude/skills/pdf", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance", "pdf-reports"}},
 		{name: "name collision names both bundles", in: []archive.Content{base, fin, clash}, wantErr: "both bundle finance and bundle charts"},
 		{name: "base is mandatory", in: []archive.Content{fin}, wantErr: "base"},
 		{name: "disable skill", in: []archive.Content{base, fin}, disable: []string{"finance/skills/money"},
-			noFile: []string{".claude/skills/money/SKILL.md", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance"}},
+			noFile: []string{".claude/skills/money", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance"}},
 		{name: "disable instruction file drops only that part", in: []archive.Content{base, fin}, disable: []string{"finance/instructions/y.md"}, blocks: []string{"base", "finance"}},
 		{name: "disabling all instructions drops the block", in: []archive.Content{base, pdf}, disable: []string{"pdf-reports/instructions/p.md"}, blocks: []string{"base"}},
 		{name: "unknown disable skill", in: []archive.Content{base}, disable: []string{"base/skills/nope"}, wantErr: "unknown disable entry"},
@@ -79,7 +79,7 @@ func TestMergeRules(t *testing.T) {
 				}
 			}
 			var got []string
-			for _, b := range plan.Blocks {
+			for _, b := range plan.Sections {
 				got = append(got, b.Bundle)
 			}
 			if strings.Join(got, ",") != strings.Join(tc.blocks, ",") {
@@ -145,7 +145,7 @@ func TestInstallGoldens(t *testing.T) {
 	// archive hashes depend on the gzip implementation; pin the structure, not those bytes.
 	lock = redactArchiveHashes(lock)
 	golden.Assert(t, "setup.lock", []byte(lock))
-	for _, p := range []string{".claude/skills/money/SKILL.md", ".agents/skills/money/SKILL.md", ".claude/skills/workbench/SKILL.md"} {
+	for _, p := range []string{".claude/skills/money/SKILL.md", ".agents/skills/money/SKILL.md", ".claude/skills/workbench/SKILL.md"} { // the .claude paths resolve through the links
 		if read(t, e.root, p) == "" {
 			t.Errorf("%s empty", p)
 		}
@@ -171,7 +171,7 @@ func TestSecondInstallWritesNothing(t *testing.T) {
 	if err := project.SaveConfig(e.root, cfg); err != nil {
 		t.Fatal(err)
 	}
-	watched := []string{"AGENTS.md", "CLAUDE.md", "setup.lock", project.ConfigFile, ".claude/skills/money/SKILL.md"}
+	watched := []string{"AGENTS.md", "CLAUDE.md", "setup.lock", project.ConfigFile, ".agents/skills/money/SKILL.md"}
 	before := map[string]time.Time{}
 	for _, w := range watched {
 		fi, _ := os.Stat(filepath.Join(e.root, w))
@@ -205,7 +205,7 @@ func TestTextOutsideMarkersIsPreserved(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := read(t, e.root, "AGENTS.md")
-	if !strings.HasPrefix(got, user) || !strings.Contains(got, "<!-- setup:begin finance -->") {
+	if !strings.HasPrefix(got, user+"\n<!-- setup:begin -->\n") || !strings.Contains(got, "money rules") {
 		t.Fatalf("user text lost or block missing:\n%s", got)
 	}
 	// user edits around the markers and adds a bundle in the middle of the order
@@ -221,17 +221,17 @@ func TestTextOutsideMarkersIsPreserved(t *testing.T) {
 			t.Errorf("lost %q:\n%s", want, got)
 		}
 	}
-	bi, fi, pi := strings.Index(got, "setup:begin base"), strings.Index(got, "setup:begin finance"), strings.Index(got, "setup:begin pdf-reports")
-	if !(bi < fi && fi < pi) {
-		t.Errorf("blocks out of layer order:\n%s", got)
+	bi, fi, pi := strings.Index(got, "base rules"), strings.Index(got, "money rules"), strings.Index(got, "pdf rules")
+	if !(0 < bi && bi < fi && fi < pi) {
+		t.Errorf("sections out of layer order:\n%s", got)
 	}
-	// removing a bundle removes only its block
+	// removing a bundle removes only its section
 	cfg.Bundles = []string{"pdf-reports"}
 	if _, err := project.Install(e.root, cfg, e.st, project.Options{}); err != nil {
 		t.Fatal(err)
 	}
 	got = read(t, e.root, "AGENTS.md")
-	if strings.Contains(got, "finance") || !strings.Contains(got, "Hand-written rules.") || !strings.Contains(got, "Trailing notes.") {
+	if strings.Contains(got, "money rules") || !strings.Contains(got, "pdf rules") || !strings.Contains(got, "Hand-written rules.") || !strings.Contains(got, "Trailing notes.") {
 		t.Errorf("unexpected result:\n%s", got)
 	}
 	if _, err := os.Stat(filepath.Join(e.root, ".claude/skills/money")); !os.IsNotExist(err) {
@@ -245,12 +245,12 @@ func TestHandEditedFileIsConflictUnlessForced(t *testing.T) {
 	if _, err := project.Install(e.root, cfg, e.st, project.Options{}); err != nil {
 		t.Fatal(err)
 	}
-	skillPath := filepath.Join(e.root, ".claude/skills/money/SKILL.md")
+	skillPath := filepath.Join(e.root, ".agents/skills/money/SKILL.md")
 	os.WriteFile(skillPath, []byte("hand edited"), 0o644)
 
 	lock, _ := project.LoadLock(e.root)
 	drift, err := project.Drift(e.root, lock)
-	if err != nil || len(drift) != 1 || !strings.Contains(drift[0], ".claude/skills/money/SKILL.md: modified") {
+	if err != nil || len(drift) != 1 || !strings.Contains(drift[0], ".agents/skills/money/SKILL.md: modified") {
 		t.Fatalf("drift = %v, err = %v", drift, err)
 	}
 
@@ -259,7 +259,7 @@ func TestHandEditedFileIsConflictUnlessForced(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Fatalf("want conflict error, got %v", err)
 	}
-	if read(t, e.root, ".claude/skills/money/SKILL.md") != "hand edited" {
+	if read(t, e.root, ".agents/skills/money/SKILL.md") != "hand edited" {
 		t.Fatal("conflicting file was modified")
 	}
 	if strings.Contains(read(t, e.root, "AGENTS.md"), "v2") {
@@ -269,7 +269,7 @@ func TestHandEditedFileIsConflictUnlessForced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(read(t, e.root, "AGENTS.md"), "v2") || read(t, e.root, ".claude/skills/money/SKILL.md") == "hand edited" {
+	if !strings.Contains(read(t, e.root, "AGENTS.md"), "v2") || read(t, e.root, ".agents/skills/money/SKILL.md") == "hand edited" {
 		t.Fatalf("force should overwrite: %+v", res.Report)
 	}
 }
@@ -284,7 +284,7 @@ func TestHandEditedBlockIsDrift(t *testing.T) {
 	os.WriteFile(p, []byte(strings.Replace(read(t, e.root, "AGENTS.md"), "money rules", "money rules EDITED", 1)), 0o644)
 	lock, _ := project.LoadLock(e.root)
 	drift, _ := project.Drift(e.root, lock)
-	if len(drift) != 1 || !strings.Contains(drift[0], "block finance") {
+	if len(drift) != 1 || drift[0] != "AGENTS.md (setup block): modified" {
 		t.Fatalf("drift = %v", drift)
 	}
 }

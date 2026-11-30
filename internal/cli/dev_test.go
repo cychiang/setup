@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cychiang/setup/internal/build"
 	"github.com/cychiang/setup/internal/cli"
 )
 
@@ -224,5 +225,127 @@ func TestInitWarnsOutsideAGitWorkTree(t *testing.T) {
 	code, _, errs = run(t, nested, "init", "--catalog", cat, "--yes")
 	if code != 0 || strings.Contains(errs, "git init") {
 		t.Fatalf("inside git: exit %d, stderr %q", code, errs)
+	}
+}
+
+func lines(n int) string {
+	return strings.Repeat("- a rule\n", n)
+}
+
+func TestInstructionSizeWarningsAreShownButNeverBlock(t *testing.T) {
+	e := newDevEnv(t)
+
+	write(t, e.work, "bundles/finance/instructions/rules.md", lines(15))
+	if code, out, errs := run(t, e.work, "bundle", "check"); code != 0 || strings.Contains(out, "instructions-size") {
+		t.Fatalf("15 lines is within the limit: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
+	}
+
+	write(t, e.work, "bundles/finance/instructions/rules.md", lines(16))
+	code, out, errs := run(t, e.work, "bundle", "check", "finance")
+	if code != 0 || !strings.Contains(out, "medium [instructions-size] finance/instructions") || !strings.Contains(out, "16 lines") {
+		t.Fatalf("one bundle over 15 lines must warn: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
+	}
+	if strings.Contains(out, "catalog/instructions") {
+		t.Fatalf("the catalog total is only 17 lines:\n%s", out)
+	}
+}
+
+func TestCatalogInstructionTotalOver60Warns(t *testing.T) {
+	e := newDevEnv(t)
+	for _, name := range []string{"alpha", "beta", "gamma", "delta"} {
+		mustRun(t, e.work, "bundle", "new", name, "--layer", "type")
+		write(t, e.work, "bundles/"+name+"/instructions/rules.md", lines(15))
+	}
+	code, out, errs := run(t, e.work, "bundle", "check")
+	if code != 0 || !strings.Contains(out, "medium [instructions-size] catalog/instructions") ||
+		!strings.Contains(out, "200-line target") || strings.Contains(out, "alpha/instructions") {
+		t.Fatalf("a 61 line total must warn once and only for the catalog: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
+	}
+}
+
+func TestCheckPointsLegacyProjectsAtUpdate(t *testing.T) {
+	const hint = "run setup update to migrate this project to the current layout"
+	e := newDevEnv(t)
+	mustRun(t, e.proj, "unlink")
+	if _, out, _ := run(t, e.proj, "check"); strings.Contains(out, hint) {
+		t.Fatalf("a current layout must not be flagged:\n%s", out)
+	}
+
+	lock := readFile(t, e.proj, "setup.lock")
+	write(t, e.proj, "setup.lock", strings.Replace(lock, `"format_version": 2`, `"format_version": 1`, 1))
+	code, out, _ := run(t, e.proj, "check")
+	if !strings.Contains(out, hint+"\n") || strings.Contains(out, "ok") {
+		t.Fatalf("legacy lock: exit %d\n%s", code, out)
+	}
+
+	mustRun(t, e.proj, "link", e.cat)
+	mustRun(t, e.proj, "update")
+	mustRun(t, e.proj, "unlink")
+	if _, out, _ := run(t, e.proj, "check"); strings.Contains(out, hint) {
+		t.Fatalf("update must migrate the project:\n%s", out)
+	}
+}
+
+type fakeForge struct {
+	released map[string]bool
+	created  []string
+}
+
+func (f *fakeForge) HasRelease(tag string) (bool, error) { return f.released[tag], nil }
+
+func (f *fakeForge) CreateRelease(tag, notes string, files ...string) error {
+	f.created = append(f.created, tag)
+	return nil
+}
+
+func release(t *testing.T, dir string, forge build.Forge, args ...string) (int, string, string) {
+	t.Helper()
+	var out, errb bytes.Buffer
+	code := cli.Run(append([]string{"bundle", "release"}, args...), cli.Env{Dir: dir, Out: &out, Err: &errb, Forge: forge})
+	return code, out.String(), errb.String()
+}
+
+func TestReleaseRefusesToOverwriteDifferentBytesForTheSameVersion(t *testing.T) {
+	e := newDevEnv(t)
+	dist := filepath.Join(e.work, "dist")
+	if code, _, errs := release(t, e.work, nil, "base", "--out", dist, "--allow-missing-scanners"); code != 0 {
+		t.Fatalf("first release: %s", errs)
+	}
+	archive := filepath.Join(dist, "base-0.1.0.tar.gz")
+	first := readFile(t, dist, "base-0.1.0.tar.gz")
+
+	if code, out, errs := release(t, e.work, nil, "base", "--out", dist, "--allow-missing-scanners"); code != 0 || !strings.Contains(out, "base-0.1.0.tar.gz") {
+		t.Fatalf("same bytes must be a no-op success: exit %d\n%s\n%s", code, out, errs)
+	}
+
+	write(t, e.work, "bundles/base/instructions/conventions.md", "Base conventions, changed.\n")
+	code, _, errs := release(t, e.work, nil, "base", "--out", dist, "--allow-missing-scanners")
+	if code == 0 || !strings.Contains(errs, "base-0.1.0.tar.gz") || !strings.Contains(errs, "bump the version") {
+		t.Fatalf("different bytes under the same version must fail: exit %d\n%s", code, errs)
+	}
+	if readFile(t, dist, "base-0.1.0.tar.gz") != first {
+		t.Fatalf("%s was overwritten", archive)
+	}
+}
+
+func TestPublishRefusesAnExistingReleaseTag(t *testing.T) {
+	e := newDevEnv(t)
+	dist := filepath.Join(e.work, "dist")
+	forge := &fakeForge{released: map[string]bool{"base/v0.1.0": true}}
+
+	code, _, errs := release(t, e.work, forge, "base", "--out", dist, "--allow-missing-scanners", "--publish")
+	if code == 0 || !strings.Contains(errs, "base/v0.1.0") || !strings.Contains(errs, "bump the version") {
+		t.Fatalf("an existing tag must fail naming the tag: exit %d\n%s", code, errs)
+	}
+	if len(forge.created) != 0 || exists(dist, "base-0.1.0.tar.gz") {
+		t.Fatalf("nothing may be built or published: created %v", forge.created)
+	}
+
+	forge.released = nil
+	if code, _, errs := release(t, e.work, forge, "base", "--out", dist, "--allow-missing-scanners", "--publish"); code != 0 {
+		t.Fatalf("publish of a new tag: %s", errs)
+	}
+	if len(forge.created) != 1 || forge.created[0] != "base/v0.1.0" {
+		t.Fatalf("created %v", forge.created)
 	}
 }

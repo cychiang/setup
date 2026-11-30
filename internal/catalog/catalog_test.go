@@ -47,6 +47,7 @@ func TestParseBundleRejects(t *testing.T) {
 		"bad layer":             strings.Replace(valid, "domain", "galaxy", 1),
 		"bad version":           strings.Replace(valid, "1.0.0", "1.0", 1),
 		"bad name":              strings.Replace(valid, "name: finance", "name: Finance", 1),
+		"reserved name":         strings.Replace(valid, "name: finance", "name: setup", 1),
 		"unknown key":           valid + "extra: 1\n",
 		"duplicate skill":       valid + "  - local: money-precision\n",
 	}

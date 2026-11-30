@@ -188,6 +188,11 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 			}
 		}
 	}
+	sizes, err := b.instructionSizeFindings()
+	if err != nil {
+		return rep, nil, err
+	}
+	rep.Findings = append(rep.Findings, sizes...)
 	ext, missing, err := scan.RunExternal(stage)
 	if err != nil {
 		return rep, nil, err
@@ -205,6 +210,56 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("external scanner %s not found on PATH", m))
 	}
 	return rep, resolved, nil
+}
+
+// Instruction budgets. AGENTS.md loads into every session and Claude Code targets
+// under 200 lines for it, so the bundles together must leave room for the project's own rules.
+const (
+	MaxBundleInstructionLines  = 15
+	MaxCatalogInstructionLines = 60
+)
+
+// RuleInstructionsSize names the findings about instruction length. They are medium,
+// so they are shown and never block.
+const RuleInstructionsSize = "instructions-size"
+
+// instructionLines counts the lines a bundle adds to AGENTS.md: each file
+// trimmed, with a blank line between files.
+func instructionLines(in tree.Tree) int {
+	n := 0
+	for _, p := range in.Paths() {
+		text := strings.TrimSpace(string(in[p]))
+		if text == "" {
+			continue
+		}
+		if n > 0 {
+			n++
+		}
+		n += strings.Count(text, "\n") + 1
+	}
+	return n
+}
+
+func (b *Builder) instructionSizeFindings() ([]scan.Finding, error) {
+	var out []scan.Finding
+	total := 0
+	for _, bd := range b.Catalog.Bundles {
+		in, err := readInstructions(filepath.Join(b.Catalog.BundleDir(bd.Name), "instructions"))
+		if err != nil {
+			return nil, err
+		}
+		n := instructionLines(in)
+		total += n
+		if n > MaxBundleInstructionLines {
+			out = append(out, scan.Finding{RuleID: RuleInstructionsSize, Severity: scan.Medium, Skill: bd.Name, Path: "instructions",
+				Msg: fmt.Sprintf("%d lines, over the %d line limit for one bundle; AGENTS.md loads every session, so move procedures into a skill", n, MaxBundleInstructionLines)})
+		}
+	}
+	if total > MaxCatalogInstructionLines {
+		out = append(out, scan.Finding{RuleID: RuleInstructionsSize, Severity: scan.Medium, Skill: "catalog", Path: "instructions",
+			Msg: fmt.Sprintf("all bundles together add %d lines, over %d; that leaves too little room for the project's own rules under Claude Code's 200-line target", total, MaxCatalogInstructionLines)})
+	}
+	return out, nil
 }
 
 func stageSkill(stage, name string, files tree.Tree) error {
@@ -271,7 +326,16 @@ func (b *Builder) Release(name string, opt ReleaseOptions) (Released, Report, er
 	file := archive.FileName(bd.Name, bd.Version)
 	out := Released{Archive: filepath.Join(opt.OutDir, file), SHA256: tree.SHA(buf.Bytes())}
 	out.SumFile = out.Archive + ".sha256"
-	if err := os.WriteFile(out.Archive, buf.Bytes(), 0o644); err != nil {
+	// A version names one set of bytes. Refuse to put different bytes under a name that is taken.
+	switch existing, err := os.ReadFile(out.Archive); {
+	case err == nil && tree.SHA(existing) != out.SHA256:
+		return Released{}, rep, fmt.Errorf("%s already exists with different content; bump the version of bundle %s in bundle.yaml instead of overwriting a release", out.Archive, bd.Name)
+	case err == nil:
+	case os.IsNotExist(err):
+		if err := os.WriteFile(out.Archive, buf.Bytes(), 0o644); err != nil {
+			return Released{}, rep, err
+		}
+	default:
 		return Released{}, rep, err
 	}
 	if err := os.WriteFile(out.SumFile, []byte(out.SHA256+"  "+file+"\n"), 0o644); err != nil {
@@ -290,12 +354,54 @@ func countHigh(fs []scan.Finding) int {
 	return n
 }
 
-// Publish creates the GitHub release <bundle>/v<version> with the gh CLI.
-func Publish(bd catalog.Bundle, r Released) error {
-	tag := fmt.Sprintf("%s/v%s", bd.Name, bd.Version)
-	cmd := exec.Command("gh", "release", "create", tag, r.Archive, r.SumFile, "--title", tag, "--notes", bd.Description, "--latest=false")
-	if out, err := cmd.CombinedOutput(); err != nil {
+// Tag is the release tag of a bundle version.
+func Tag(bd catalog.Bundle) string { return fmt.Sprintf("%s/v%s", bd.Name, bd.Version) }
+
+// Forge is the place releases are published to.
+type Forge interface {
+	// HasRelease reports whether a release with this tag exists.
+	HasRelease(tag string) (bool, error)
+	CreateRelease(tag, notes string, files ...string) error
+}
+
+// GitHub publishes through the gh CLI.
+type GitHub struct{}
+
+func (GitHub) HasRelease(tag string) (bool, error) {
+	out, err := exec.Command("gh", "release", "view", tag).CombinedOutput()
+	switch {
+	case err == nil:
+		return true, nil
+	case strings.Contains(string(out), "release not found"):
+		return false, nil
+	default:
+		return false, fmt.Errorf("gh release view %s: %w: %s", tag, err, strings.TrimSpace(string(out)))
+	}
+}
+
+func (GitHub) CreateRelease(tag, notes string, files ...string) error {
+	args := append([]string{"release", "create", tag}, files...)
+	args = append(args, "--title", tag, "--notes", notes, "--latest=false")
+	if out, err := exec.Command("gh", args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("gh release create %s: %w: %s", tag, err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// CheckUnpublished fails when the bundle version already has a release.
+func CheckUnpublished(f Forge, bd catalog.Bundle) error {
+	tag := Tag(bd)
+	exists, err := f.HasRelease(tag)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("release %s already exists; bump the version of bundle %s in bundle.yaml", tag, bd.Name)
+	}
+	return nil
+}
+
+// Publish creates the release <bundle>/v<version>.
+func Publish(f Forge, bd catalog.Bundle, r Released) error {
+	return f.CreateRelease(Tag(bd), bd.Description, r.Archive, r.SumFile)
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/cychiang/setup/internal/build"
 	"github.com/cychiang/setup/internal/version"
 )
 
@@ -19,6 +20,15 @@ type Env struct {
 	Out    io.Writer
 	Err    io.Writer
 	Getenv func(string) string
+	// Forge publishes releases; nil means GitHub through the gh CLI.
+	Forge build.Forge
+}
+
+func (e Env) forge() build.Forge {
+	if e.Forge != nil {
+		return e.Forge
+	}
+	return build.GitHub{}
 }
 
 func (e Env) getenv(k string) string {

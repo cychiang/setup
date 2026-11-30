@@ -43,7 +43,7 @@ type installResult struct {
 func activation(rep project.Report) (skills, instr []string, note string) {
 	skills = project.SkillDirs(rep.Written)
 	for _, p := range rep.Written {
-		if slices.Contains(project.BlockFiles, p) {
+		if p == project.AgentsFile {
 			instr = append(instr, p)
 		}
 	}
@@ -371,6 +371,9 @@ func unlinkCmd(args []string, env Env) error {
 	return project.Unlink(env.Dir)
 }
 
+// migrateHint is printed by check when the project still has a layout an older setup wrote.
+const migrateHint = "run setup update to migrate this project to the current layout"
+
 func checkCmd(args []string, env Env) error {
 	fs, f := newInitFlags("check", env)
 	if _, err := parseFlags(fs, args); err != nil {
@@ -388,11 +391,12 @@ func checkCmd(args []string, env Env) error {
 		return err
 	}
 	dev := lock.DevBundles()
+	legacy := lock.Legacy()
 	if f.asJSON {
 		if drift == nil {
 			drift = []string{}
 		}
-		if err := printJSON(env.Out, map[string]any{"ok": len(drift) == 0 && len(dev) == 0, "drift": drift, "dev_linked": nonNil(dev)}); err != nil {
+		if err := printJSON(env.Out, map[string]any{"ok": len(drift) == 0 && len(dev) == 0, "drift": drift, "dev_linked": nonNil(dev), "legacy_layout": legacy}); err != nil {
 			return err
 		}
 	} else {
@@ -402,7 +406,10 @@ func checkCmd(args []string, env Env) error {
 		if len(dev) > 0 {
 			fmt.Fprintf(env.Out, "dev link active: %s built from a local catalog; run `setup unlink` before you commit or share\n", strings.Join(dev, ", "))
 		}
-		if len(drift) == 0 && len(dev) == 0 {
+		if legacy {
+			fmt.Fprintln(env.Out, migrateHint)
+		}
+		if len(drift) == 0 && len(dev) == 0 && !legacy {
 			fmt.Fprintln(env.Out, "ok")
 		}
 	}
