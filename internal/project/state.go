@@ -17,7 +17,7 @@ import (
 // decides keep, write or conflict by comparing three values: what the plan
 // wants, what the lock recorded, and what is on disk.
 //
-//	file:<sha256>   a regular file, or a managed block body
+//	file:<sha256>   a regular file, or the managed block body
 //	link:<target>   a symlink and where it points
 //	tree:<sha256>   a real directory, hashed over the files and links inside it
 //	other           anything else a hand could leave there
@@ -106,18 +106,6 @@ func observePath(abs string) (digest string, ok bool, err error) {
 // observe reads the current state of a unit as a digest. It never follows a
 // link, and it refuses a path that runs through a symlink.
 func observe(root string, u unit) (digest string, ok bool, err error) {
-	if isBlockFile(u.path) {
-		data, err := readIfExists(filepath.Join(root, filepath.FromSlash(u.path)))
-		if err != nil {
-			return "", false, err
-		}
-		segs, err := parseSegs(data)
-		if err != nil {
-			return "", false, fmt.Errorf("%s: %w", u.path, err)
-		}
-		body, ok := blockBodies(segs)[u.bundle]
-		return fileDigest([]byte(body)), ok, nil
-	}
 	if err := checkAncestors(root, u.path); err != nil {
 		return "", false, err
 	}

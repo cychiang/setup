@@ -79,7 +79,7 @@ func TestMergeRules(t *testing.T) {
 				}
 			}
 			var got []string
-			for _, b := range plan.Blocks {
+			for _, b := range plan.Sections {
 				got = append(got, b.Bundle)
 			}
 			if strings.Join(got, ",") != strings.Join(tc.blocks, ",") {
@@ -205,7 +205,7 @@ func TestTextOutsideMarkersIsPreserved(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := read(t, e.root, "AGENTS.md")
-	if !strings.HasPrefix(got, user) || !strings.Contains(got, "<!-- setup:begin finance -->") {
+	if !strings.HasPrefix(got, user+"\n<!-- setup:begin -->\n") || !strings.Contains(got, "money rules") {
 		t.Fatalf("user text lost or block missing:\n%s", got)
 	}
 	// user edits around the markers and adds a bundle in the middle of the order
@@ -221,17 +221,17 @@ func TestTextOutsideMarkersIsPreserved(t *testing.T) {
 			t.Errorf("lost %q:\n%s", want, got)
 		}
 	}
-	bi, fi, pi := strings.Index(got, "setup:begin base"), strings.Index(got, "setup:begin finance"), strings.Index(got, "setup:begin pdf-reports")
-	if !(bi < fi && fi < pi) {
-		t.Errorf("blocks out of layer order:\n%s", got)
+	bi, fi, pi := strings.Index(got, "base rules"), strings.Index(got, "money rules"), strings.Index(got, "pdf rules")
+	if !(0 < bi && bi < fi && fi < pi) {
+		t.Errorf("sections out of layer order:\n%s", got)
 	}
-	// removing a bundle removes only its block
+	// removing a bundle removes only its section
 	cfg.Bundles = []string{"pdf-reports"}
 	if _, err := project.Install(e.root, cfg, e.st, project.Options{}); err != nil {
 		t.Fatal(err)
 	}
 	got = read(t, e.root, "AGENTS.md")
-	if strings.Contains(got, "finance") || !strings.Contains(got, "Hand-written rules.") || !strings.Contains(got, "Trailing notes.") {
+	if strings.Contains(got, "money rules") || !strings.Contains(got, "pdf rules") || !strings.Contains(got, "Hand-written rules.") || !strings.Contains(got, "Trailing notes.") {
 		t.Errorf("unexpected result:\n%s", got)
 	}
 	if _, err := os.Stat(filepath.Join(e.root, ".claude/skills/money")); !os.IsNotExist(err) {
@@ -284,7 +284,7 @@ func TestHandEditedBlockIsDrift(t *testing.T) {
 	os.WriteFile(p, []byte(strings.Replace(read(t, e.root, "AGENTS.md"), "money rules", "money rules EDITED", 1)), 0o644)
 	lock, _ := project.LoadLock(e.root)
 	drift, _ := project.Drift(e.root, lock)
-	if len(drift) != 1 || !strings.Contains(drift[0], "block finance") {
+	if len(drift) != 1 || drift[0] != "AGENTS.md (setup block): modified" {
 		t.Fatalf("drift = %v", drift)
 	}
 }

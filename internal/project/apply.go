@@ -18,18 +18,11 @@ type Report struct {
 
 var ErrConflicts = errors.New("hand-edited files would be overwritten; rerun with --force to replace them")
 
-// unit is one thing the lock tracks: a whole file, a symlink, or one managed block of AGENTS.md.
+// unit is one thing the lock tracks: a whole file or a symlink.
 type unit struct {
 	path, bundle string
 	want         PlanFile // desired state; ignored when !present
 	present      bool     // desired
-}
-
-func unitKey(path, bundle string) string {
-	if isBlockFile(path) {
-		return path + "#" + bundle
-	}
-	return path
 }
 
 type action int
@@ -45,10 +38,58 @@ type step struct {
 	do action
 }
 
+// agentsPlan is the decided state of AGENTS.md: its text, the lock entry for the
+// block, and whether a hand edit inside a managed block stands in the way.
+type agentsPlan struct {
+	Text     string
+	Lock     []LockFile
+	Conflict bool
+}
+
+// planAgents decides AGENTS.md from its current text and the lock entries it has.
+// It is pure. A block is clean when it holds what the lock recorded, or, for a
+// block the lock does not know, what the plan wants. Replacing a clean block is
+// safe; replacing an edited one is a conflict.
+func planAgents(doc string, locked []LockFile, plan Plan) (agentsPlan, error) {
+	d, err := parseAgents(doc)
+	if err != nil {
+		return agentsPlan{}, fmt.Errorf("%s: %w", AgentsFile, err)
+	}
+	digests := map[string]string{}
+	for _, f := range locked {
+		digests[f.Bundle] = f.Digest()
+	}
+	want := blockBody(plan.Sections)
+	var ap agentsPlan
+	if body, ok := d.managed(); ok {
+		prev, known := digests[managedBundle]
+		ap.Conflict = body != want && !(known && prev == fileDigest([]byte(body)))
+	}
+	sections := map[string]string{}
+	for _, s := range plan.Sections {
+		sections[s.Bundle] = s.Body
+	}
+	for bundle, body := range d.legacy() {
+		prev, known := digests[bundle]
+		if known {
+			ap.Conflict = ap.Conflict || prev != fileDigest([]byte(body))
+		} else {
+			want, ok := sections[bundle]
+			ap.Conflict = ap.Conflict || !ok || want != body
+		}
+	}
+	ap.Text = d.render(want)
+	if want != "" {
+		ap.Lock = []LockFile{PlanFile{Data: []byte(want)}.lockEntry(AgentsFile, managedBundle)}
+	}
+	return ap, nil
+}
+
 // Apply reconciles the plan against disk and the previous lock. Nothing is
 // written when conflicts exist and force is false.
 func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, error) {
 	claudeOld, otherFiles := splitClaudeLock(old.Files)
+	agentsOld, otherFiles := splitAgentsLock(otherFiles)
 	old.Files = otherFiles
 	claudeDoc, err := readIfExists(filepath.Join(root, ClaudeFile))
 	if err != nil {
@@ -59,39 +100,42 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 		return Report{}, nil, fmt.Errorf("%s: %w", ClaudeFile, err)
 	}
 	claude := desiredClaude(claudeRest, claudeOld.Owned)
+	agentsDoc, err := readIfExists(filepath.Join(root, AgentsFile))
+	if err != nil {
+		return Report{}, nil, err
+	}
+	agents, err := planAgents(agentsDoc, agentsOld, plan)
+	if err != nil {
+		return Report{}, nil, err
+	}
 	var units []unit
 	for p, f := range plan.Files {
 		units = append(units, unit{path: p, bundle: f.Bundle, want: f, present: true})
 	}
-	for _, b := range plan.Blocks {
-		units = append(units, unit{path: AgentsFile, bundle: b.Bundle, want: PlanFile{Data: []byte(b.Body)}, present: true})
-	}
 	oldIdx := map[string]LockFile{}
 	for _, f := range old.Files {
-		oldIdx[unitKey(f.Path, f.Bundle)] = f
+		oldIdx[f.Path] = f
 	}
 	desired := map[string]bool{}
 	for _, u := range units {
-		desired[unitKey(u.path, u.bundle)] = true
+		desired[u.path] = true
 	}
 	for _, f := range old.Files {
-		if !desired[unitKey(f.Path, f.Bundle)] {
+		if !desired[f.Path] {
 			units = append(units, unit{path: f.Path, bundle: f.Bundle})
 		}
 	}
-	sort.Slice(units, func(i, j int) bool {
-		return unitKey(units[i].path, units[i].bundle) < unitKey(units[j].path, units[j].bundle)
-	})
+	sort.Slice(units, func(i, j int) bool { return units[i].path < units[j].path })
 
 	var rep Report
 	var steps []step
-	var newLock []LockFile
+	newLock := append([]LockFile(nil), agents.Lock...)
 	for _, u := range units {
 		cur, onDisk, err := observe(root, u)
 		if err != nil {
 			return rep, nil, err
 		}
-		prev, locked := oldIdx[unitKey(u.path, u.bundle)]
+		prev, locked := oldIdx[u.path]
 		clean := locked && onDisk && prev.Digest() == cur
 		if u.present {
 			newLock = append(newLock, u.want.lockEntry(u.path, u.bundle))
@@ -116,6 +160,9 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 			steps = append(steps, step{u, remove})
 		}
 	}
+	if agents.Conflict {
+		rep.Conflicts = append(rep.Conflicts, AgentsFile)
+	}
 	if claudeConflict {
 		rep.Conflicts = append(rep.Conflicts, ClaudeFile)
 	}
@@ -124,26 +171,8 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 	}
 	rep.Conflicts = nil
 
-	type blockEdit struct {
-		set    []Block
-		remove map[string]bool
-	}
-	edits := map[string]*blockEdit{}
 	sort.SliceStable(steps, func(i, j int) bool { return steps[i].do == remove && steps[j].do != remove })
 	for _, s := range steps {
-		if isBlockFile(s.path) {
-			e := edits[s.path]
-			if e == nil {
-				e = &blockEdit{remove: map[string]bool{}}
-				edits[s.path] = e
-			}
-			if s.do == write {
-				e.set = append(e.set, Block{Bundle: s.bundle, Body: string(s.want.Data)})
-			} else {
-				e.remove[s.bundle] = true
-			}
-			continue
-		}
 		if s.do == write {
 			if err := place(root, s.path, s.want); err != nil {
 				return rep, nil, err
@@ -156,37 +185,19 @@ func Apply(root string, plan Plan, old Lock, force bool) (Report, []LockFile, er
 			rep.Deleted = append(rep.Deleted, s.path)
 		}
 	}
-	order := make([]string, len(plan.Blocks))
-	for i, b := range plan.Blocks {
-		order[i] = b.Bundle
-	}
-	for _, f := range BlockFiles {
-		e := edits[f]
-		if e == nil {
-			continue
-		}
-		full := filepath.Join(root, f)
-		data, err := readIfExists(full)
-		if err != nil {
+	full := filepath.Join(root, AgentsFile)
+	switch {
+	case agents.Text == agentsDoc:
+	case agents.Text == "":
+		if err := os.Remove(full); err != nil {
 			return rep, nil, err
 		}
-		out, err := editBlocks(data, e.set, e.remove, order)
-		if err != nil {
-			return rep, nil, fmt.Errorf("%s: %w", f, err)
+		rep.Deleted = append(rep.Deleted, AgentsFile)
+	default:
+		if err := writeAtomic(full, []byte(agents.Text)); err != nil {
+			return rep, nil, err
 		}
-		switch {
-		case out == data:
-		case out == "":
-			if err := os.Remove(full); err != nil {
-				return rep, nil, err
-			}
-			rep.Deleted = append(rep.Deleted, f)
-		default:
-			if err := writeAtomic(full, []byte(out)); err != nil {
-				return rep, nil, err
-			}
-			rep.Written = append(rep.Written, f)
-		}
+		rep.Written = append(rep.Written, AgentsFile)
 	}
 	if claude.Text != claudeDoc {
 		if err := writeAtomic(filepath.Join(root, ClaudeFile), []byte(claude.Text)); err != nil {
@@ -250,15 +261,32 @@ func pruneEmpty(root, dir string) {
 
 // Drift lists generated content that no longer matches the lock.
 func Drift(root string, lock Lock) ([]string, error) {
+	agentsText, err := readIfExists(filepath.Join(root, AgentsFile))
+	if err != nil {
+		return nil, err
+	}
+	doc, err := parseAgents(agentsText)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", AgentsFile, err)
+	}
+	legacy := doc.legacy()
 	var out []string
 	for _, f := range lock.Files {
-		cur, ok, err := observe(root, unit{path: f.Path, bundle: f.Bundle})
-		if err != nil {
-			return nil, err
-		}
 		label := f.Path
-		if isBlockFile(f.Path) {
-			label = fmt.Sprintf("%s (block %s)", f.Path, f.Bundle)
+		var cur string
+		var ok bool
+		if f.Path == AgentsFile {
+			var body string
+			if f.Bundle == managedBundle {
+				body, ok = doc.managed()
+				label = f.Path + " (setup block)"
+			} else {
+				body, ok = legacy[f.Bundle]
+				label = fmt.Sprintf("%s (block %s)", f.Path, f.Bundle)
+			}
+			cur = fileDigest([]byte(body))
+		} else if cur, ok, err = observe(root, unit{path: f.Path, bundle: f.Bundle}); err != nil {
+			return nil, err
 		}
 		switch {
 		case !ok:
@@ -268,4 +296,20 @@ func Drift(root string, lock Lock) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// Legacy reports whether the lock records a layout an older setup wrote: a
+// version 1 lock with skill copies, one AGENTS.md block per bundle, or blocks
+// copied into CLAUDE.md. Running setup update migrates it.
+func (l Lock) Legacy() bool {
+	claude, _ := splitClaudeLock(l.Files)
+	if l.FormatVersion < LockFormatVersion || len(claude.Legacy) > 0 {
+		return true
+	}
+	for _, f := range l.Files {
+		if f.Path == AgentsFile && f.Bundle != managedBundle {
+			return true
+		}
+	}
+	return false
 }

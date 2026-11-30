@@ -43,7 +43,7 @@ type installResult struct {
 func activation(rep project.Report) (skills, instr []string, note string) {
 	skills = project.SkillDirs(rep.Written)
 	for _, p := range rep.Written {
-		if slices.Contains(project.BlockFiles, p) {
+		if p == project.AgentsFile {
 			instr = append(instr, p)
 		}
 	}

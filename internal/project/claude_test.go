@@ -145,10 +145,11 @@ func TestRerunWritesNothingToEitherFile(t *testing.T) {
 }
 
 // oldLayout rewrites a fresh install into what the previous version produced:
-// every bundle block in CLAUDE.md, each tracked in setup.lock.
+// every per-bundle block in AGENTS.md and again in CLAUDE.md, each tracked in setup.lock.
 func oldLayout(t *testing.T, e env) {
 	t.Helper()
 	installFinance(t, e)
+	regressAgents(t, e, "", "")
 	writeFile(t, e.root, "CLAUDE.md", read(t, e.root, "AGENTS.md"))
 	lock, err := project.LoadLock(e.root)
 	if err != nil {

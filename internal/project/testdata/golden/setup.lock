@@ -50,18 +50,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "376f3cf3299e1246ce58089a0c2384d42b970d57f11da484b27a0679c3fdd438",
-      "bundle": "base"
-    },
-    {
-      "path": "AGENTS.md",
-      "sha256": "cfccf812ab449c3c85cf775668f42a6caa7f95a8ffb859cb2d540593dda84fd0",
-      "bundle": "finance"
-    },
-    {
-      "path": "AGENTS.md",
-      "sha256": "ac274f63c088587bbe2282a86e2f6f7a87b080f0eef6d246422ebcb597847114",
-      "bundle": "pdf-reports"
+      "sha256": "9ad1f8c5b9453310affe77fc584b905f40e80bd6b0d2bc7c704148903619feb0",
+      "bundle": "setup"
     },
     {
       "path": "CLAUDE.md",

@@ -39,25 +39,17 @@ func (f PlanFile) lockEntry(path, bundle string) LockFile {
 	return LockFile{Path: path, SHA256: tree.SHA(f.Data), Bundle: bundle}
 }
 
-type Block struct {
+// Section is one bundle's instructions.
+type Section struct {
 	Bundle string
 	Body   string
 }
 
-// Plan is the desired tree: files and symlinks by path and the bundle blocks in layer
-// order. Blocks belong to AGENTS.md; CLAUDE.md's blocks are decided in Apply.
+// Plan is the desired tree: files and symlinks by path, and each bundle's
+// instructions in layer order. The sections together make the one managed block of AGENTS.md.
 type Plan struct {
-	Files  map[string]PlanFile
-	Blocks []Block
-}
-
-func isBlockFile(p string) bool {
-	for _, f := range BlockFiles {
-		if f == p {
-			return true
-		}
-	}
-	return false
+	Files    map[string]PlanFile
+	Sections []Section
 }
 
 // MakePlan merges bundles by the fixed merge rules. It is pure.
@@ -129,7 +121,7 @@ func MakePlan(contents []archive.Content, disable []string) (Plan, error) {
 			}
 		}
 		if len(parts) > 0 {
-			p.Blocks = append(p.Blocks, Block{Bundle: name, Body: strings.Join(parts, "\n\n")})
+			p.Sections = append(p.Sections, Section{Bundle: name, Body: strings.Join(parts, "\n\n")})
 		}
 	}
 	return p, nil

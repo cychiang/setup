@@ -56,11 +56,15 @@ expect_code 0 "init" "$SETUP" init --bundles "$ALL_CSV" --catalog "$WORK/A" --ye
 
 grep -q '^my own line$' AGENTS.md || fail "user line lost from AGENTS.md"
 pass "user line survives in AGENTS.md"
-[ "$(grep -c '^<!-- setup:begin ' AGENTS.md)" -eq 5 ] || fail "AGENTS.md should hold 5 bundle blocks"
+[ "$(grep -c '^<!-- setup:begin' AGENTS.md)" -eq 1 ] || fail "AGENTS.md should hold exactly one setup:begin"
+[ "$(grep -c '^<!-- setup:end' AGENTS.md)" -eq 1 ] || fail "AGENTS.md should hold exactly one setup:end"
+for h in "General conventions" "Finance rules" "Explaining" "Diagrams and charts" "PDF reports"; do
+	grep -q "^## $h\$" AGENTS.md || fail "AGENTS.md lacks the $h heading"
+done
 grep -q '^@AGENTS.md$' CLAUDE.md || fail "CLAUDE.md lacks the @AGENTS.md import"
 [ "$(cat CLAUDE.md)" = "@AGENTS.md" ] || fail "CLAUDE.md should hold only the import"
 ! grep -q 'setup:begin finance' CLAUDE.md || fail "CLAUDE.md repeats a bundle block"
-pass "AGENTS.md has 5 bundle blocks, CLAUDE.md only the import"
+pass "AGENTS.md has one managed block with all 5 bundle headings, CLAUDE.md only the import"
 for s in setup-workbench money-precision financial-statements concise-explaining diagrams-and-charts pdf-reports; do
 	[ -f ".agents/skills/$s/SKILL.md" ] || fail ".agents/skills/$s/SKILL.md missing"
 	[ -L ".claude/skills/$s" ] || fail ".claude/skills/$s is not a symlink"

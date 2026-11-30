@@ -133,7 +133,8 @@ func TestEndToEnd(t *testing.T) {
 		}
 	}
 	agents, _ := os.ReadFile(filepath.Join(proj, "AGENTS.md"))
-	if !strings.Contains(string(agents), "<!-- setup:begin base -->\nBase conventions.") || !strings.Contains(string(agents), "<!-- setup:begin finance -->\nUse decimals.") {
+	if strings.Count(string(agents), "<!-- setup:begin -->") != 1 || strings.Count(string(agents), "<!-- setup:end -->") != 1 ||
+		strings.Contains(string(agents), "setup:begin base") || !strings.Contains(string(agents), "Base conventions.") || !strings.Contains(string(agents), "Use decimals.") {
 		t.Errorf("AGENTS.md:\n%s", agents)
 	}
 	if fi, err := os.Lstat(filepath.Join(proj, ".agents/skills/money/SKILL.md")); err != nil || !fi.Mode().IsRegular() {

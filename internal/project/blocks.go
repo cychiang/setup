@@ -5,17 +5,57 @@ import (
 	"strings"
 )
 
-// The marker format is a versioned contract.
-func beginMarker(bundle string) string { return "<!-- setup:begin " + bundle + " -->" }
-func endMarker(bundle string) string   { return "<!-- setup:end " + bundle + " -->" }
+// The marker format is a versioned contract. Setup owns one block in AGENTS.md.
+// Earlier versions wrote one block per bundle, marked with the bundle name; those
+// are still read so a project can migrate.
+const (
+	beginMarker  = "<!-- setup:begin -->"
+	endMarker    = "<!-- setup:end -->"
+	legacyBegin  = "<!-- setup:begin "
+	legacySuffix = " -->"
 
-func renderBlock(b Block) string {
-	return beginMarker(b.Bundle) + "\n" + b.Body + "\n" + endMarker(b.Bundle) + "\n"
+	// managedBundle is the lock's bundle field for the one block. The block
+	// belongs to the tool, not to a bundle, so no bundle name fits.
+	managedBundle = "setup"
+
+	managedNote = "<!-- Managed by setup from setup.yaml. Edit outside this block; changes inside are overwritten. -->"
+
+	// agentsTemplate is written above the block when AGENTS.md does not exist.
+	// The user owns it from then on; setup never tracks or rewrites it.
+	agentsTemplate = "# Project\n\n" +
+		"## Overview\n\n<!-- What this project is and who uses it. -->\n\n" +
+		"## Commands\n\n<!-- Exact build, test and lint commands. -->\n\n" +
+		"## Conventions\n\n<!-- Rules an agent cannot infer from the code. -->\n\n"
+)
+
+func legacyEnd(bundle string) string { return "<!-- setup:end " + bundle + legacySuffix }
+
+func renderBlock(body string) string { return beginMarker + "\n" + body + "\n" + endMarker + "\n" }
+
+// blockBody is the text between the markers: the managed note, then each section.
+func blockBody(sections []Section) string {
+	if len(sections) == 0 {
+		return ""
+	}
+	parts := []string{managedNote}
+	for _, s := range sections {
+		parts = append(parts, s.Body)
+	}
+	return strings.Join(parts, "\n\n")
 }
 
-// seg is plain text (bundle == "") or one managed block including its marker lines.
+type segKind int
+
+const (
+	textSeg segKind = iota
+	managedSeg
+	legacySeg
+)
+
+// seg is plain text, or one managed block including its marker lines.
 type seg struct {
-	bundle string
+	kind   segKind
+	bundle string // legacySeg only
 	text   string
 }
 
@@ -24,10 +64,14 @@ func (s seg) body() string {
 	return strings.Join(lines[1:len(lines)-1], "\n")
 }
 
-func parseSegs(doc string) ([]seg, error) {
+// agentsDoc is the current AGENTS.md read as alternating user text and managed blocks.
+type agentsDoc struct{ segs []seg }
+
+func parseAgents(doc string) (agentsDoc, error) {
 	var segs []seg
 	var text strings.Builder
 	var cur *seg
+	end := ""
 	flush := func() {
 		if text.Len() > 0 {
 			segs = append(segs, seg{text: text.String()})
@@ -39,109 +83,111 @@ func parseSegs(doc string) ([]seg, error) {
 		switch {
 		case cur != nil:
 			cur.text += line
-			if trim == endMarker(cur.bundle) {
+			if trim == end {
 				segs = append(segs, *cur)
 				cur = nil
 			}
-		case strings.HasPrefix(trim, "<!-- setup:begin ") && strings.HasSuffix(trim, " -->"):
+		case trim == beginMarker:
 			flush()
-			name := strings.TrimSuffix(strings.TrimPrefix(trim, "<!-- setup:begin "), " -->")
-			cur = &seg{bundle: name, text: line}
+			cur, end = &seg{kind: managedSeg, text: line}, endMarker
+		case strings.HasPrefix(trim, legacyBegin) && strings.HasSuffix(trim, legacySuffix):
+			flush()
+			name := strings.TrimSuffix(strings.TrimPrefix(trim, legacyBegin), legacySuffix)
+			cur, end = &seg{kind: legacySeg, bundle: name, text: line}, legacyEnd(name)
 		default:
 			text.WriteString(line)
 		}
 	}
 	if cur != nil {
-		return nil, fmt.Errorf("unterminated managed block for bundle %s", cur.bundle)
+		return agentsDoc{}, fmt.Errorf("unterminated managed block")
 	}
 	flush()
-	return segs, nil
+	return agentsDoc{segs}, nil
 }
 
-func blockBodies(segs []seg) map[string]string {
+// managed is the body of the first managed block.
+func (d agentsDoc) managed() (string, bool) {
+	for _, s := range d.segs {
+		if s.kind == managedSeg {
+			return s.body(), true
+		}
+	}
+	return "", false
+}
+
+// legacy maps each per-bundle block to its body.
+func (d agentsDoc) legacy() map[string]string {
 	m := map[string]string{}
-	for _, s := range segs {
-		if s.bundle != "" {
+	for _, s := range d.segs {
+		if s.kind == legacySeg {
 			m[s.bundle] = s.body()
 		}
 	}
 	return m
 }
 
-// editBlocks replaces or inserts the blocks in set and removes those in remove.
-// order lists the desired bundles in layer order and decides where new blocks go.
-// Text outside the markers is never touched.
-func editBlocks(doc string, set []Block, remove map[string]bool, order []string) (string, error) {
-	segs, err := parseSegs(doc)
-	if err != nil {
-		return "", err
-	}
-	rank := map[string]int{}
-	for i, b := range order {
-		rank[b] = i
-	}
-	have := map[string]bool{}
-	for i := 0; i < len(segs); i++ {
-		s := segs[i]
-		if s.bundle == "" {
-			continue
+// render is the desired AGENTS.md as a pure function of the current one and the
+// block body setup wants. Text outside the markers is never touched. The block
+// takes the place of the first block, old or new, and every other block goes.
+// With no block the body is appended, or follows the template when the file is empty.
+// An empty body removes every block.
+func (d agentsDoc) render(body string) string {
+	if len(d.segs) == 0 || (len(d.segs) == 1 && strings.TrimSpace(d.segs[0].text) == "") {
+		if body == "" {
+			return ""
 		}
-		have[s.bundle] = true
-		for _, b := range set {
-			if b.Bundle == s.bundle {
-				segs[i].text = renderBlock(b)
-			}
-		}
-		if remove[s.bundle] {
-			end := i + 1
-			switch {
-			case end < len(segs) && segs[end].text == "\n":
-				segs = append(segs[:i], segs[end+1:]...)
-			case i > 0 && segs[i-1].text == "\n":
-				segs = append(segs[:i-1], segs[end:]...)
-				i--
-			default:
-				segs = append(segs[:i], segs[end:]...)
-			}
-			i--
-		}
+		return agentsTemplate + renderBlock(body)
 	}
-	for _, b := range set {
-		if have[b.Bundle] {
-			continue
+	placed := false
+	text := d.rebuild(func(s seg) (seg, bool) {
+		if body == "" || placed {
+			return s, false
 		}
-		segs = insertBlock(segs, b, rank)
+		placed = true
+		return seg{kind: managedSeg, text: renderBlock(body)}, true
+	})
+	if body != "" && !placed {
+		if !strings.HasSuffix(text, "\n") {
+			text += "\n"
+		}
+		text += "\n" + renderBlock(body)
 	}
-	var sb strings.Builder
-	for _, s := range segs {
-		sb.WriteString(s.text)
-	}
-	return sb.String(), nil
+	return text
 }
 
-func insertBlock(segs []seg, b Block, rank map[string]int) []seg {
-	blk := seg{bundle: b.Bundle, text: renderBlock(b)}
-	lastBlock := -1
-	for i, s := range segs {
-		if s.bundle == "" {
+// withoutLegacy is the text with the named per-bundle blocks removed.
+func (d agentsDoc) withoutLegacy(bundles map[string]bool) string {
+	return d.rebuild(func(s seg) (seg, bool) { return s, !(s.kind == legacySeg && bundles[s.bundle]) })
+}
+
+// rebuild joins the segments again. For each block, fn returns what stands in
+// its place and false to drop it. A dropped block takes one adjacent blank line with it.
+func (d agentsDoc) rebuild(fn func(seg) (seg, bool)) string {
+	out := make([]seg, 0, len(d.segs))
+	trimNext := false
+	for _, s := range d.segs {
+		if s.kind == textSeg {
+			if trimNext {
+				s.text = strings.TrimPrefix(s.text, "\n")
+				trimNext = false
+			}
+			out = append(out, s)
 			continue
 		}
-		if r, ok := rank[s.bundle]; ok && r > rank[b.Bundle] {
-			out := append([]seg(nil), segs[:i]...)
-			return append(append(out, blk, seg{text: "\n"}), segs[i:]...)
+		r, keep := fn(s)
+		if keep {
+			out = append(out, r)
+			continue
 		}
-		lastBlock = i
-	}
-	if lastBlock >= 0 {
-		out := append([]seg(nil), segs[:lastBlock+1]...)
-		return append(append(out, seg{text: "\n"}, blk), segs[lastBlock+1:]...)
-	}
-	if n := len(segs); n > 0 {
-		last := &segs[n-1]
-		if !strings.HasSuffix(last.text, "\n") {
-			last.text += "\n"
+		if n := len(out); n > 0 && out[n-1].kind == textSeg && (out[n-1].text == "\n" || strings.HasSuffix(out[n-1].text, "\n\n")) {
+			out[n-1].text = strings.TrimSuffix(out[n-1].text, "\n")
+		} else {
+			trimNext = true
 		}
-		return append(segs, seg{text: "\n"}, blk)
 	}
-	return append(segs, blk)
+	var sb strings.Builder
+	for _, s := range out {
+		sb.WriteString(s.text)
+	}
+	return sb.String()
 }

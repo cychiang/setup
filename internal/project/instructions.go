@@ -13,9 +13,6 @@ const (
 	claudeImport = "@AGENTS.md"
 )
 
-// BlockFiles are the instruction files that carry managed blocks.
-var BlockFiles = []string{AgentsFile}
-
 // ownedClaude is the whole CLAUDE.md that setup creates and tracks.
 const ownedClaude = claudeImport + "\n"
 
@@ -97,26 +94,35 @@ func splitClaudeLock(files []LockFile) (claudeLock, []LockFile) {
 	return c, rest
 }
 
+// splitAgentsLock separates the AGENTS.md entries from the rest of the lock files.
+func splitAgentsLock(files []LockFile) (agents, rest []LockFile) {
+	for _, f := range files {
+		if f.Path == AgentsFile {
+			agents = append(agents, f)
+		} else {
+			rest = append(rest, f)
+		}
+	}
+	return agents, rest
+}
+
 // stripLegacy removes the legacy bundle blocks from doc. conflict is true when
 // one of them was hand-edited since the lock recorded it.
 func stripLegacy(doc string, legacy []LockFile) (rest string, conflict bool, err error) {
 	if len(legacy) == 0 {
 		return doc, false, nil
 	}
-	segs, err := parseSegs(doc)
+	d, err := parseAgents(doc)
 	if err != nil {
 		return "", false, err
 	}
-	bodies := blockBodies(segs)
+	bodies := d.legacy()
 	remove := map[string]bool{}
 	for _, f := range legacy {
-		body, ok := bodies[f.Bundle]
-		if !ok {
-			continue
+		if body, ok := bodies[f.Bundle]; ok {
+			remove[f.Bundle] = true
+			conflict = conflict || tree.SHA([]byte(body)) != f.SHA256
 		}
-		remove[f.Bundle] = true
-		conflict = conflict || tree.SHA([]byte(body)) != f.SHA256
 	}
-	rest, err = editBlocks(doc, nil, remove, nil)
-	return rest, conflict, err
+	return d.withoutLegacy(remove), conflict, nil
 }
