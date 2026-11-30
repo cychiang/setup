@@ -136,8 +136,11 @@ func TestEndToEnd(t *testing.T) {
 	if !strings.Contains(string(agents), "<!-- setup:begin base -->\nBase conventions.") || !strings.Contains(string(agents), "<!-- setup:begin finance -->\nUse decimals.") {
 		t.Errorf("AGENTS.md:\n%s", agents)
 	}
-	if fi, err := os.Lstat(filepath.Join(proj, ".claude/skills/money/SKILL.md")); err != nil || !fi.Mode().IsRegular() {
-		t.Error("skills must be real copies")
+	if fi, err := os.Lstat(filepath.Join(proj, ".agents/skills/money/SKILL.md")); err != nil || !fi.Mode().IsRegular() {
+		t.Error(".agents holds the real copy")
+	}
+	if target, err := os.Readlink(filepath.Join(proj, ".claude/skills/money")); err != nil || target != "../../.agents/skills/money" {
+		t.Errorf(".claude/skills/money must link to the .agents copy, got %q %v", target, err)
 	}
 	if !strings.Contains(string(mustRead(t, filepath.Join(work, "dist/finance-0.1.0.tar.gz.sha256"))), "finance-0.1.0.tar.gz") {
 		t.Error("sha256 file should name the archive")
@@ -153,8 +156,8 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("re-running init must change nothing: %s", out)
 	}
 
-	write(t, proj, ".claude/skills/money/SKILL.md", "hand edited\n")
-	if code, out, _ := run(t, proj, "check"); code == 0 || !strings.Contains(out, ".claude/skills/money/SKILL.md") {
+	write(t, proj, ".claude/skills/money/SKILL.md", "hand edited\n") // through the link, so it edits the .agents copy
+	if code, out, _ := run(t, proj, "check"); code == 0 || !strings.Contains(out, ".agents/skills/money/SKILL.md: modified") {
 		t.Fatalf("check must fail after a hand edit: %d %s", code, out)
 	}
 	if code, _, errs := run(t, proj, "update"); code == 0 || !strings.Contains(errs, "--force") {

@@ -11,8 +11,18 @@ import (
 	"github.com/cychiang/setup/internal/tree"
 )
 
-// Skill roots, one per agent family. Both get real copies.
-var SkillRoots = []string{".claude/skills", ".agents/skills"}
+// AgentsSkills holds the only real copy of every skill. Codex and Cursor read it
+// directly. ClaudeSkills holds one relative symlink per skill that points into it,
+// because Claude Code does not read .agents/skills.
+const (
+	AgentsSkills = ".agents/skills"
+	ClaudeSkills = ".claude/skills"
+)
+
+var SkillRoots = []string{ClaudeSkills, AgentsSkills}
+
+// skillLink is the symlink target for ClaudeSkills/<skill>, relative to its directory.
+func skillLink(skill string) string { return "../../" + AgentsSkills + "/" + skill }
 
 // PlanFile is the desired state of one path: a file with Data, or a symlink
 // to Link when Link is set.
@@ -34,7 +44,7 @@ type Block struct {
 	Body   string
 }
 
-// Plan is the desired tree: whole files by path and the bundle blocks in layer
+// Plan is the desired tree: files and symlinks by path and the bundle blocks in layer
 // order. Blocks belong to AGENTS.md; CLAUDE.md's blocks are decided in Apply.
 type Plan struct {
 	Files  map[string]PlanFile
@@ -108,10 +118,9 @@ func MakePlan(contents []archive.Content, disable []string) (Plan, error) {
 				continue
 			}
 			for rel, data := range files {
-				for _, root := range SkillRoots {
-					p.Files[path.Join(root, skill, rel)] = PlanFile{Data: data, Bundle: name}
-				}
+				p.Files[path.Join(AgentsSkills, skill, rel)] = PlanFile{Data: data, Bundle: name}
 			}
+			p.Files[path.Join(ClaudeSkills, skill)] = PlanFile{Link: skillLink(skill), Bundle: name}
 		}
 		var parts []string
 		for _, f := range c.Instructions.Paths() {

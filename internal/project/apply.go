@@ -227,10 +227,12 @@ func place(root, rel string, want PlanFile) error {
 	return writeAtomic(full, want.Data)
 }
 
-// discard removes a path. It never follows a link: a link is unlinked, not its target.
+// discard removes a path. It never follows a link: a link is unlinked, not its
+// target. Only a real directory, which a version 1 lock tracked as a copied
+// skill, is removed with its contents.
 func discard(root, rel string) error {
 	full := filepath.Join(root, filepath.FromSlash(rel))
-	if err := os.Remove(full); err != nil {
+	if err := removePath(full); err != nil {
 		return err
 	}
 	pruneEmpty(root, filepath.Dir(full))

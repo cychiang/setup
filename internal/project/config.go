@@ -20,7 +20,7 @@ const (
 	ConfigFile = "setup.yaml"
 	LockName   = "setup.lock"
 
-	LockFormatVersion = 1
+	LockFormatVersion = 2
 )
 
 // Config is setup.yaml.
@@ -99,6 +99,10 @@ type LockFile struct {
 	SHA256 string `json:"sha256,omitempty"`
 	Link   string `json:"link,omitempty"`
 	Bundle string `json:"bundle"`
+
+	// Tree is the digest of a whole directory copy. Only a migrated version 1
+	// lock carries one, for a skill copied into .claude/skills; it is never written.
+	Tree string `json:"-"`
 }
 
 // Lock is setup.lock.
@@ -144,7 +148,11 @@ func LoadLock(root string) (Lock, error) {
 	if err := json.Unmarshal(data, &l); err != nil {
 		return Lock{}, fmt.Errorf("%s: %w", LockName, err)
 	}
-	if l.FormatVersion != LockFormatVersion {
+	switch l.FormatVersion {
+	case LockFormatVersion:
+	case 1:
+		l.Files = migrateV1(l.Files)
+	default:
 		return Lock{}, fmt.Errorf("%s: unsupported format_version %d (want %d)", LockName, l.FormatVersion, LockFormatVersion)
 	}
 	return l, nil
@@ -180,11 +188,27 @@ func linkAtomic(p, target string) error {
 			return err
 		}
 	}
+	if fi, err := os.Lstat(p); err == nil && fi.IsDir() {
+		if err := os.RemoveAll(p); err != nil {
+			os.Remove(tmp)
+			return err
+		}
+	}
 	if err := os.Rename(tmp, p); err != nil {
 		os.Remove(tmp)
 		return err
 	}
 	return nil
+}
+
+// removePath unlinks a file or link. A real directory goes with its contents;
+// RemoveAll does not follow links inside it, and the caller has already
+// refused any path that runs through a link.
+func removePath(p string) error {
+	if fi, err := os.Lstat(p); err == nil && fi.IsDir() {
+		return os.RemoveAll(p)
+	}
+	return os.Remove(p)
 }
 
 func writeAtomic(p string, data []byte) error {

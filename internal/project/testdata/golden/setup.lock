@@ -1,5 +1,5 @@
 {
-  "format_version": 1,
+  "format_version": 2,
   "bundles": [
     {
       "name": "base",
@@ -34,18 +34,18 @@
       "bundle": "base"
     },
     {
-      "path": ".claude/skills/money/SKILL.md",
-      "sha256": "1408a110403a4b247e0db20c1462c458c7093a15a6fdc37a7db70c7633f715e3",
+      "path": ".claude/skills/money",
+      "link": "../../.agents/skills/money",
       "bundle": "finance"
     },
     {
-      "path": ".claude/skills/pdf/SKILL.md",
-      "sha256": "1b42feefb1f27382d2fa754acb0eb28ab701bc1a7dc32188425cbc73c9fc614a",
+      "path": ".claude/skills/pdf",
+      "link": "../../.agents/skills/pdf",
       "bundle": "pdf-reports"
     },
     {
-      "path": ".claude/skills/workbench/SKILL.md",
-      "sha256": "35cdcb34794fc70969a8a4329cb0fd49ae9d7ce096dfbd15aa80c5fb2188e177",
+      "path": ".claude/skills/workbench",
+      "link": "../../.agents/skills/workbench",
       "bundle": "base"
     },
     {

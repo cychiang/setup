@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/cychiang/setup/internal/tree"
@@ -18,7 +19,7 @@ import (
 //
 //	file:<sha256>   a regular file, or a managed block body
 //	link:<target>   a symlink and where it points
-//	dir             a real directory
+//	tree:<sha256>   a real directory, hashed over the files and links inside it
 //	other           anything else a hand could leave there
 func fileDigest(data []byte) string { return "file:" + tree.SHA(data) }
 
@@ -34,10 +35,27 @@ func (f PlanFile) Digest() string {
 
 // Digest is the state the lock recorded.
 func (f LockFile) Digest() string {
+	if f.Tree != "" {
+		return "tree:" + f.Tree
+	}
 	if f.Link != "" {
 		return linkDigest(f.Link)
 	}
 	return "file:" + f.SHA256
+}
+
+// treeDigest hashes a directory's members, given as relative path to digest.
+func treeDigest(members map[string]string) string {
+	paths := make([]string, 0, len(members))
+	for p := range members {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	var sb strings.Builder
+	for _, p := range paths {
+		fmt.Fprintf(&sb, "%s\x00%s\n", p, members[p])
+	}
+	return tree.SHA([]byte(sb.String()))
 }
 
 // observePath reads one path without following a link. ok is false when nothing is there.
@@ -63,7 +81,23 @@ func observePath(abs string) (digest string, ok bool, err error) {
 		}
 		return fileDigest(data), true, nil
 	case fi.IsDir():
-		return "dir", true, nil
+		members := map[string]string{}
+		err := filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			dg, _, err := observePath(p)
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(abs, p)
+			members[filepath.ToSlash(rel)] = dg
+			return err
+		})
+		if err != nil {
+			return "", false, err
+		}
+		return "tree:" + treeDigest(members), true, nil
 	default:
 		return "other", true, nil
 	}

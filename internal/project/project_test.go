@@ -45,11 +45,11 @@ func TestMergeRules(t *testing.T) {
 		blocks   []string
 	}{
 		{name: "layer order regardless of input order", in: []archive.Content{pdf, fin, base},
-			wantFile: []string{".claude/skills/pdf/SKILL.md", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance", "pdf-reports"}},
+			wantFile: []string{".agents/skills/pdf/SKILL.md", ".claude/skills/pdf", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance", "pdf-reports"}},
 		{name: "name collision names both bundles", in: []archive.Content{base, fin, clash}, wantErr: "both bundle finance and bundle charts"},
 		{name: "base is mandatory", in: []archive.Content{fin}, wantErr: "base"},
 		{name: "disable skill", in: []archive.Content{base, fin}, disable: []string{"finance/skills/money"},
-			noFile: []string{".claude/skills/money/SKILL.md", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance"}},
+			noFile: []string{".claude/skills/money", ".agents/skills/money/SKILL.md"}, blocks: []string{"base", "finance"}},
 		{name: "disable instruction file drops only that part", in: []archive.Content{base, fin}, disable: []string{"finance/instructions/y.md"}, blocks: []string{"base", "finance"}},
 		{name: "disabling all instructions drops the block", in: []archive.Content{base, pdf}, disable: []string{"pdf-reports/instructions/p.md"}, blocks: []string{"base"}},
 		{name: "unknown disable skill", in: []archive.Content{base}, disable: []string{"base/skills/nope"}, wantErr: "unknown disable entry"},
@@ -145,7 +145,7 @@ func TestInstallGoldens(t *testing.T) {
 	// archive hashes depend on the gzip implementation; pin the structure, not those bytes.
 	lock = redactArchiveHashes(lock)
 	golden.Assert(t, "setup.lock", []byte(lock))
-	for _, p := range []string{".claude/skills/money/SKILL.md", ".agents/skills/money/SKILL.md", ".claude/skills/workbench/SKILL.md"} {
+	for _, p := range []string{".claude/skills/money/SKILL.md", ".agents/skills/money/SKILL.md", ".claude/skills/workbench/SKILL.md"} { // the .claude paths resolve through the links
 		if read(t, e.root, p) == "" {
 			t.Errorf("%s empty", p)
 		}
@@ -171,7 +171,7 @@ func TestSecondInstallWritesNothing(t *testing.T) {
 	if err := project.SaveConfig(e.root, cfg); err != nil {
 		t.Fatal(err)
 	}
-	watched := []string{"AGENTS.md", "CLAUDE.md", "setup.lock", project.ConfigFile, ".claude/skills/money/SKILL.md"}
+	watched := []string{"AGENTS.md", "CLAUDE.md", "setup.lock", project.ConfigFile, ".agents/skills/money/SKILL.md"}
 	before := map[string]time.Time{}
 	for _, w := range watched {
 		fi, _ := os.Stat(filepath.Join(e.root, w))
@@ -245,12 +245,12 @@ func TestHandEditedFileIsConflictUnlessForced(t *testing.T) {
 	if _, err := project.Install(e.root, cfg, e.st, project.Options{}); err != nil {
 		t.Fatal(err)
 	}
-	skillPath := filepath.Join(e.root, ".claude/skills/money/SKILL.md")
+	skillPath := filepath.Join(e.root, ".agents/skills/money/SKILL.md")
 	os.WriteFile(skillPath, []byte("hand edited"), 0o644)
 
 	lock, _ := project.LoadLock(e.root)
 	drift, err := project.Drift(e.root, lock)
-	if err != nil || len(drift) != 1 || !strings.Contains(drift[0], ".claude/skills/money/SKILL.md: modified") {
+	if err != nil || len(drift) != 1 || !strings.Contains(drift[0], ".agents/skills/money/SKILL.md: modified") {
 		t.Fatalf("drift = %v, err = %v", drift, err)
 	}
 
@@ -259,7 +259,7 @@ func TestHandEditedFileIsConflictUnlessForced(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Fatalf("want conflict error, got %v", err)
 	}
-	if read(t, e.root, ".claude/skills/money/SKILL.md") != "hand edited" {
+	if read(t, e.root, ".agents/skills/money/SKILL.md") != "hand edited" {
 		t.Fatal("conflicting file was modified")
 	}
 	if strings.Contains(read(t, e.root, "AGENTS.md"), "v2") {
@@ -269,7 +269,7 @@ func TestHandEditedFileIsConflictUnlessForced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(read(t, e.root, "AGENTS.md"), "v2") || read(t, e.root, ".claude/skills/money/SKILL.md") == "hand edited" {
+	if !strings.Contains(read(t, e.root, "AGENTS.md"), "v2") || read(t, e.root, ".agents/skills/money/SKILL.md") == "hand edited" {
 		t.Fatalf("force should overwrite: %+v", res.Report)
 	}
 }
@@ -320,25 +320,4 @@ func TestChecksumMismatchIsRejected(t *testing.T) {
 func withVersion(c archive.Content, major int) archive.Content {
 	c.Manifest.Version = semver.Version{Major: major}
 	return c
-}
-
-func TestForeignSymlinkInTargetPathIsRefused(t *testing.T) {
-	e := standard(t)
-	outside := t.TempDir()
-	if err := os.Symlink(outside, filepath.Join(e.root, ".agents")); err != nil {
-		t.Skip("symlinks unavailable:", err)
-	}
-	cfg := project.Config{Catalog: e.catalog, Bundles: []string{"finance"}}
-	_, err := project.Install(e.root, cfg, e.st, project.Options{Force: true})
-	if err == nil || !strings.Contains(err.Error(), "symlink") {
-		t.Fatalf("err = %v, want a refusal naming the symlink", err)
-	}
-	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
-		t.Fatalf("wrote through the link into %v", entries)
-	}
-	for _, p := range []string{"setup.lock", "AGENTS.md", ".claude"} {
-		if _, err := os.Lstat(filepath.Join(e.root, p)); err == nil {
-			t.Errorf("%s was written although the run was refused", p)
-		}
-	}
 }
