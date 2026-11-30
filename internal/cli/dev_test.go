@@ -261,3 +261,26 @@ func TestCatalogInstructionTotalOver60Warns(t *testing.T) {
 		t.Fatalf("a 61 line total must warn once and only for the catalog: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
 	}
 }
+
+func TestCheckPointsLegacyProjectsAtUpdate(t *testing.T) {
+	const hint = "run setup update to migrate this project to the current layout"
+	e := newDevEnv(t)
+	mustRun(t, e.proj, "unlink")
+	if _, out, _ := run(t, e.proj, "check"); strings.Contains(out, hint) {
+		t.Fatalf("a current layout must not be flagged:\n%s", out)
+	}
+
+	lock := readFile(t, e.proj, "setup.lock")
+	write(t, e.proj, "setup.lock", strings.Replace(lock, `"format_version": 2`, `"format_version": 1`, 1))
+	code, out, _ := run(t, e.proj, "check")
+	if !strings.Contains(out, hint+"\n") || strings.Contains(out, "ok") {
+		t.Fatalf("legacy lock: exit %d\n%s", code, out)
+	}
+
+	mustRun(t, e.proj, "link", e.cat)
+	mustRun(t, e.proj, "update")
+	mustRun(t, e.proj, "unlink")
+	if _, out, _ := run(t, e.proj, "check"); strings.Contains(out, hint) {
+		t.Fatalf("update must migrate the project:\n%s", out)
+	}
+}
