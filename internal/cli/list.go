@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/cychiang/setup/internal/archive"
 	"github.com/cychiang/setup/internal/catalog"
@@ -121,8 +120,8 @@ func listCmd(args []string, env Env) error {
 	if f.asJSON {
 		return printJSON(env.Out, infos)
 	}
-	tw := tabwriter.NewWriter(env.Out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tLAYER\tLATEST\tINSTALLED\tSKILLS\tDESCRIPTION")
+	t := newTable(column{Header: "NAME"}, column{Header: "LAYER"}, column{Header: "LATEST"}, column{Header: "INSTALLED"},
+		column{Header: "SKILLS", Wrap: true}, column{Header: "DESCRIPTION", Wrap: true, Fill: true})
 	for _, b := range infos {
 		installed := "-"
 		if b.Installed {
@@ -131,7 +130,7 @@ func listCmd(args []string, env Env) error {
 				installed = b.InstalledVersion
 			}
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", b.Name, b.Layer, b.LatestVersion, installed, strings.Join(b.Skills, ","), b.Description)
+		t.add(b.Name, b.Layer.String(), b.LatestVersion, installed, strings.Join(b.Skills, ", "), b.Description)
 	}
-	return tw.Flush()
+	return t.render(env.Out, env.termWidth())
 }
