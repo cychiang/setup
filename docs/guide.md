@@ -176,6 +176,7 @@ Commit `bundles/` so that the source registry, the pins and the bundle definitio
 Every project gets `base`. Add the domain and type bundles the project needs, for example:
 
 - a finance report project: `base,finance,concise-explaining,diagrams-and-charts,pdf-reports`
+- a data report project: `base,data-analysis,diagrams-and-charts,pdf-reports` (collect, analyze, check, then a PDF with charts)
 - a project that only needs clear explanations: `base,concise-explaining`
 
 ### 2. Run init

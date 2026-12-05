@@ -76,7 +76,7 @@ To build the bundles and initialize a project from the local archives:
 ```sh
 cd setup
 setup bundle check                      # validate every bundle
-for b in base finance concise-explaining diagrams-and-charts pdf-reports; do
+for b in base finance concise-explaining diagrams-and-charts pdf-reports data-analysis; do
   setup bundle release "$b" --out dist --allow-missing-scanners
 done
 
@@ -127,6 +127,7 @@ The link lives in `setup.local.yaml`, which init adds to `.gitignore`. Dev build
 | `concise-explaining` | type | Answers that lead with the result and leave out filler. |
 | `diagrams-and-charts` | type | Choosing and drawing the right diagram or chart, with labelled units and sourced data. |
 | `pdf-reports` | type | Structured PDF reports with cited sources, built with Typst. Suggests `diagrams-and-charts`. |
+| `data-analysis` | type | `data-collection` (raw data kept unchanged, every source recorded, fetch and clean scripts), plus `explore-data`, `statistical-analysis` and `validate-data` from `anthropics/knowledge-work-plugins` (Apache-2.0). Suggests `diagrams-and-charts` and `pdf-reports`. |
 
 ## Repository layout
 
