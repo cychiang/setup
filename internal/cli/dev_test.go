@@ -266,7 +266,11 @@ func TestCatalogInstructionTotalOver60Warns(t *testing.T) {
 func TestCheckPointsLegacyProjectsAtUpdate(t *testing.T) {
 	const hint = "run setup update to migrate this project to the current layout"
 	e := newDevEnv(t)
-	mustRun(t, e.proj, "unlink")
+	dist := filepath.Join(e.work, "dist")
+	for _, b := range []string{"base", "finance"} {
+		mustRun(t, e.work, "bundle", "release", b, "--out", dist, "--allow-missing-scanners")
+	}
+	mustRun(t, e.proj, "unlink", "--catalog", dist)
 	if _, out, _ := run(t, e.proj, "check"); strings.Contains(out, hint) {
 		t.Fatalf("a current layout must not be flagged:\n%s", out)
 	}
@@ -280,7 +284,7 @@ func TestCheckPointsLegacyProjectsAtUpdate(t *testing.T) {
 
 	mustRun(t, e.proj, "link", e.cat)
 	mustRun(t, e.proj, "update")
-	mustRun(t, e.proj, "unlink")
+	mustRun(t, e.proj, "unlink", "--catalog", dist)
 	if _, out, _ := run(t, e.proj, "check"); strings.Contains(out, hint) {
 		t.Fatalf("update must migrate the project:\n%s", out)
 	}
