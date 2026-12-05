@@ -6,7 +6,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 export SETUP_HOME="$WORK/home"
 SETUP="$WORK/setup"
-ALL="base finance concise-explaining diagrams-and-charts pdf-reports"
+ALL="base finance concise-explaining diagrams-and-charts pdf-reports data-analysis"
 ALL_CSV=$(echo "$ALL" | tr ' ' ',')
 
 pass() { printf 'ok   %s\n' "$1"; }
@@ -58,25 +58,25 @@ grep -q '^my own line$' AGENTS.md || fail "user line lost from AGENTS.md"
 pass "user line survives in AGENTS.md"
 [ "$(grep -c '^<!-- setup:begin' AGENTS.md)" -eq 1 ] || fail "AGENTS.md should hold exactly one setup:begin"
 [ "$(grep -c '^<!-- setup:end' AGENTS.md)" -eq 1 ] || fail "AGENTS.md should hold exactly one setup:end"
-for h in "General conventions" "Finance rules" "Explaining" "Diagrams and charts" "PDF reports"; do
+for h in "General conventions" "Finance rules" "Explaining" "Diagrams and charts" "PDF reports" "Data analysis"; do
 	grep -q "^## $h\$" AGENTS.md || fail "AGENTS.md lacks the $h heading"
 done
 grep -q '^@AGENTS.md$' CLAUDE.md || fail "CLAUDE.md lacks the @AGENTS.md import"
 [ "$(cat CLAUDE.md)" = "@AGENTS.md" ] || fail "CLAUDE.md should hold only the import"
 ! grep -q 'setup:begin finance' CLAUDE.md || fail "CLAUDE.md repeats a bundle block"
-pass "AGENTS.md has one managed block with all 5 bundle headings, CLAUDE.md only the import"
-for s in setup-workbench money-precision financial-statements concise-explaining diagrams-and-charts pdf-reports; do
+pass "AGENTS.md has one managed block with all 6 bundle headings, CLAUDE.md only the import"
+for s in setup-workbench money-precision financial-statements concise-explaining diagrams-and-charts pdf-reports data-collection explore-data statistical-analysis validate-data; do
 	[ -f ".agents/skills/$s/SKILL.md" ] || fail ".agents/skills/$s/SKILL.md missing"
 	[ -L ".claude/skills/$s" ] || fail ".claude/skills/$s is not a symlink"
 	[ "$(readlink ".claude/skills/$s")" = "../../.agents/skills/$s" ] || fail ".claude/skills/$s points to $(readlink ".claude/skills/$s")"
 	[ -f ".claude/skills/$s/SKILL.md" ] || fail ".claude/skills/$s/SKILL.md does not resolve through the link"
 done
 count=$(find .agents/skills -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
-[ "$count" -eq 6 ] || fail ".agents/skills has $count skills, want 6"
+[ "$count" -eq 10 ] || fail ".agents/skills has $count skills, want 10"
 count=$(find .claude/skills -mindepth 1 -maxdepth 1 -type l | wc -l | tr -d ' ')
-[ "$count" -eq 6 ] || fail ".claude/skills has $count links, want 6"
+[ "$count" -eq 10 ] || fail ".claude/skills has $count links, want 10"
 [ -z "$(find .claude/skills -type f)" ] || fail "regular files under .claude/skills: $(find .claude/skills -type f)"
-pass ".agents/skills holds 6 real skills and .claude/skills holds 6 links to them, no regular files"
+pass ".agents/skills holds 10 real skills and .claude/skills holds 10 links to them, no regular files"
 
 expect_code 0 "check after init" "$SETUP" check
 expect_code 0 "list" "$SETUP" list --json

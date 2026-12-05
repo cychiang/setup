@@ -1,0 +1,13 @@
+name: data-analysis
+layer: type
+version: 0.1.0
+description: Collect data with recorded provenance, profile it, find statistically sound insights and check them before they are reported.
+suggests: [diagrams-and-charts, pdf-reports]
+skills:
+  - local: data-collection
+  - source: anthropic-kwp
+    path: data/skills/explore-data
+  - source: anthropic-kwp
+    path: data/skills/statistical-analysis
+  - source: anthropic-kwp
+    path: data/skills/validate-data
