@@ -4,13 +4,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/cychiang/setup/internal/available"
 	"github.com/cychiang/setup/internal/catalog"
 )
-
-const descWidth = 100
 
 func skillsCmd(args []string, env Env) error {
 	fs := newFlags("skills", env)
@@ -58,22 +55,21 @@ func skillsCmd(args []string, env Env) error {
 	case *asMD:
 		writeSkillsMarkdown(env.Out, list)
 	default:
-		writeSkillsTable(env.Out, list)
+		return writeSkillsTable(env.Out, env.termWidth(), list)
 	}
 	return nil
 }
 
-func writeSkillsTable(w io.Writer, list []available.Skill) {
-	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "REF\tNAME\tUSED BY\tDESCRIPTION")
+func writeSkillsTable(w io.Writer, width int, list []available.Skill) error {
+	t := newTable(column{Header: "REF", Wrap: true}, column{Header: "NAME"}, column{Header: "USED BY", Wrap: true}, column{Header: "DESCRIPTION", Wrap: true, Fill: true})
 	for _, s := range list {
 		name := s.Name
 		if !s.Valid {
 			name += " (invalid)"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.Ref, name, dash(strings.Join(s.UsedBy, ",")), truncate(s.Description, descWidth))
+		t.add(s.Ref, name, dash(strings.Join(s.UsedBy, ", ")), s.Description)
 	}
-	tw.Flush()
+	return t.render(w, width)
 }
 
 func writeSkillsMarkdown(w io.Writer, list []available.Skill) {
@@ -101,15 +97,6 @@ func dash(s string) string {
 	return s
 }
 
-func truncate(s string, n int) string {
-	s = oneLine(s)
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n-3]) + "..."
-}
-
 type bundleInfo struct {
 	Name        string   `json:"name"`
 	Layer       string   `json:"layer"`
@@ -134,10 +121,10 @@ func bundleList(env Env, catFlag string, asJSON bool) error {
 	if asJSON {
 		return printJSON(env.Out, infos)
 	}
-	tw := tabwriter.NewWriter(env.Out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tLAYER\tVERSION\tDESCRIPTION\tSKILLS")
+	t := newTable(column{Header: "NAME"}, column{Header: "LAYER"}, column{Header: "VERSION"},
+		column{Header: "SKILLS", Wrap: true}, column{Header: "DESCRIPTION", Wrap: true, Fill: true})
 	for _, b := range infos {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", b.Name, b.Layer, b.Version, truncate(b.Description, descWidth), dash(strings.Join(b.Skills, ", ")))
+		t.add(b.Name, b.Layer, b.Version, dash(strings.Join(b.Skills, ", ")), b.Description)
 	}
-	return tw.Flush()
+	return t.render(env.Out, env.termWidth())
 }

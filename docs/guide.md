@@ -254,7 +254,7 @@ setup list            # table: name, layer, latest version, installed version, s
 setup list --json     # the same as data
 ```
 
-`setup list` uses the catalog resolved as above, and also works before init. Bundles released before the description field existed list an empty description.
+`setup list` uses the catalog resolved as above, and also works before init. In a terminal, long descriptions and skill lists wrap to fit its width; in a narrow terminal each bundle's skills and description go on indented lines under it. Piped output keeps one line per bundle. Set `COLUMNS` to choose a width. Bundles released before the description field existed list an empty description.
 
 ### 3. Commit the result
 
