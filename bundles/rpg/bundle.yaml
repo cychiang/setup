@@ -1,0 +1,8 @@
+name: rpg
+layer: type
+version: 0.1.0
+description: "RPG progression and combat numbers. Stats with a modifier stack, XP curves, damage formulas, items and equipment, and quests."
+suggests: [godot, game-design]
+skills:
+    - source: gamedev-skills
+      path: skills/genres/rpg

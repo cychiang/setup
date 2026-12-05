@@ -29,7 +29,7 @@ func (b *Builder) Resolve(bundle catalog.Bundle) (archive.Content, error) {
 	sources := map[string]archive.Source{}
 	for _, ref := range bundle.Skills {
 		var dir string
-		var license []byte
+		var attribution tree.Tree
 		switch ref := ref.(type) {
 		case catalog.Local:
 			dir = filepath.Join(b.Catalog.BundleDir(bundle.Name), "skills", ref.Name)
@@ -49,7 +49,7 @@ func (b *Builder) Resolve(bundle catalog.Bundle) (archive.Content, error) {
 				return archive.Content{}, fmt.Errorf("bundle %s: unsafe source path %q", bundle.Name, ref.Path)
 			}
 			dir = filepath.Join(root, filepath.FromSlash(ref.Path))
-			license = findLicense(root)
+			attribution = findAttribution(root)
 			sources[ref.SkillName()] = archive.Source{Name: ref.Source, URL: b.Catalog.Sources[ref.Source], Commit: commit}
 		}
 		files, err := tree.ReadDir(dir)
@@ -59,8 +59,8 @@ func (b *Builder) Resolve(bundle catalog.Bundle) (archive.Content, error) {
 		if len(files) == 0 {
 			return archive.Content{}, fmt.Errorf("bundle %s: skill %s: no files in %s", bundle.Name, ref.SkillName(), dir)
 		}
-		if license != nil {
-			files["LICENSE.upstream"] = license
+		for name, data := range attribution {
+			files[name] = data
 		}
 		skills[ref.SkillName()] = files
 	}
@@ -71,14 +71,23 @@ func (b *Builder) Resolve(bundle catalog.Bundle) (archive.Content, error) {
 	return archive.Assemble(bundle, skills, sources, instr), nil
 }
 
-// findLicense returns the source repo's top-level license so Apache-style attribution travels with the skill.
-func findLicense(root string) []byte {
-	for _, n := range []string{"LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE"} {
-		if data, err := os.ReadFile(filepath.Join(root, n)); err == nil {
-			return data
+// findAttribution returns the source repo's top-level license and NOTICE, keyed by
+// the file name each gets in the skill, so Apache-style attribution (license
+// section 4) travels with every copied skill.
+func findAttribution(root string) tree.Tree {
+	out := tree.Tree{}
+	for dst, names := range map[string][]string{
+		"LICENSE.upstream": {"LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE"},
+		"NOTICE.upstream":  {"NOTICE", "NOTICE.md", "NOTICE.txt"},
+	} {
+		for _, n := range names {
+			if data, err := os.ReadFile(filepath.Join(root, n)); err == nil {
+				out[dst] = data
+				break
+			}
 		}
 	}
-	return nil
+	return out
 }
 
 func readInstructions(dir string) (tree.Tree, error) {

@@ -1,0 +1,8 @@
+name: platformer
+layer: type
+version: 0.1.0
+description: "2D platformer design. Jump feel, wall jumps, hazards, checkpoints and one-way platforms."
+suggests: [godot, game-design]
+skills:
+    - source: gamedev-skills
+      path: skills/genres/platformer

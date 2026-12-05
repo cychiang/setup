@@ -1,0 +1,8 @@
+name: roguelike
+layer: type
+version: 0.1.0
+description: "Run-based roguelikes and roguelites. Run structure, permadeath, meta-progression, seeded and daily runs, turn order and field of view."
+suggests: [godot, game-design]
+skills:
+    - source: gamedev-skills
+      path: skills/genres/roguelike

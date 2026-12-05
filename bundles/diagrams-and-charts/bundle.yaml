@@ -1,7 +1,8 @@
 name: diagrams-and-charts
 layer: type
-version: 0.1.1
-description: Choose and draw the right visual for architecture, flows and numbers.
+version: 0.2.0
+description: Choose and draw the right visual for architecture, flows and numbers, and prove an improvement with honest before and after measurements.
 suggests: []
 skills:
   - local: diagrams-and-charts
+  - local: proving-improvements

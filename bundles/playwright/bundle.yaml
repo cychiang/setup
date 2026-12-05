@@ -1,0 +1,8 @@
+name: playwright
+layer: type
+version: 0.1.0
+description: "Browser automation and web testing with the official playwright-cli agent skill from Microsoft."
+suggests: [tdd]
+skills:
+    - source: microsoft-playwright-cli
+      path: skills/playwright-cli

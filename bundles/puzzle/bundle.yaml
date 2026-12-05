@@ -1,0 +1,8 @@
+name: puzzle
+layer: type
+version: 0.1.0
+description: "Grid and logic puzzle games. Match-3 cascades, Sokoban pushing, unique-solution grids, exact undo and solver-checked levels."
+suggests: [godot, game-design]
+skills:
+    - source: gamedev-skills
+      path: skills/genres/puzzle

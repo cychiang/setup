@@ -1,2 +1,5 @@
-# Registered third-party sources: name -> git URL.
 anthropic-kwp: https://github.com/anthropics/knowledge-work-plugins
+gamedev-skills: https://github.com/gamedev-skills/awesome-gamedev-agent-skills
+microsoft-playwright-cli: https://github.com/microsoft/playwright-cli
+obra-superpowers: https://github.com/obra/superpowers
+pstack: https://github.com/backnotprop/pstack

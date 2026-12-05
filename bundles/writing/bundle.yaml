@@ -1,0 +1,10 @@
+name: writing
+layer: type
+version: 0.1.0
+description: "Prose without AI tells, and layered technical-writing rules for docs, READMEs, RFCs, PR descriptions and commit messages."
+suggests: []
+skills:
+    - source: pstack
+      path: skills/unslop
+    - source: pstack
+      path: skills/technical-writing

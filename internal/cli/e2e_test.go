@@ -47,6 +47,7 @@ func gitRepo(t *testing.T) string {
 	t.Helper()
 	repo := t.TempDir()
 	write(t, repo, "LICENSE", "Apache License fixture\n")
+	write(t, repo, "NOTICE", "NOTICE fixture\n")
 	write(t, repo, "skills/comps/SKILL.md", skillMD("comps"))
 	write(t, repo, "skills/comps/ref.md", "reference\n")
 	for _, args := range [][]string{
@@ -125,7 +126,7 @@ func TestEndToEnd(t *testing.T) {
 	for _, p := range []string{
 		".claude/skills/workbench/SKILL.md", ".agents/skills/workbench/SKILL.md",
 		".claude/skills/money/SKILL.md", ".agents/skills/money/SKILL.md",
-		".claude/skills/comps/SKILL.md", ".agents/skills/comps/ref.md", ".agents/skills/comps/LICENSE.upstream",
+		".claude/skills/comps/SKILL.md", ".agents/skills/comps/ref.md", ".agents/skills/comps/LICENSE.upstream", ".agents/skills/comps/NOTICE.upstream",
 		"AGENTS.md", "CLAUDE.md", "setup.yaml", "setup.lock",
 	} {
 		if _, err := os.Stat(filepath.Join(proj, p)); err != nil {
