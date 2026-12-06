@@ -19,21 +19,18 @@ my-project/
 
 ```mermaid
 flowchart LR
-  claude["Claude Code"]
-  codex["Codex"]
-  cursor["Cursor"]
-  cs[".claude/skills/NAME<br/>symlink"]
-  as[".agents/skills/NAME<br/>real copy"]
-  cm["CLAUDE.md<br/>@AGENTS.md"]
-  am["AGENTS.md<br/>setup block"]
-  claude --> cs
-  claude --> cm
-  cs -. "links to" .-> as
-  cm -. "imports" .-> am
-  codex --> as
-  codex --> am
-  cursor --> as
-  cursor --> am
+  claude["Claude Code"] --> cs[".claude/skills/NAME<br/>symlink"]
+  cs -. "links to" .-> as[".agents/skills/NAME<br/>real copy"]
+  codex["Codex"] --> as
+  cursor["Cursor"] --> as
+```
+
+```mermaid
+flowchart LR
+  claude["Claude Code"] --> cm["CLAUDE.md<br/>@AGENTS.md"]
+  cm -. "imports" .-> am["AGENTS.md<br/>setup block"]
+  codex["Codex"] --> am
+  cursor["Cursor"] --> am
 ```
 
 Each agent reads the same skill copy and the same instructions, Claude Code through a symlink and an import, Codex and Cursor directly.
