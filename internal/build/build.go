@@ -3,6 +3,7 @@ package build
 
 import (
 	"bytes"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -380,20 +381,34 @@ type Forge interface {
 type GitHub struct{}
 
 func (GitHub) PublishedSHA256(tag, asset string) (string, bool, error) {
-	out, err := exec.Command("gh", "release", "download", tag, "--pattern", asset+".sha256", "--output", "-").CombinedOutput()
-	switch {
-	case err == nil:
-		if f := strings.Fields(string(out)); len(f) > 0 {
-			return f[0], true, nil
+	out, err := exec.Command("gh", "release", "download", tag, "--pattern", asset+".sha256", "--output", "-").Output()
+	if err != nil {
+		var stderr string
+		if ee, ok := err.(*exec.ExitError); ok {
+			stderr = string(ee.Stderr)
 		}
-		return "", true, nil
-	case strings.Contains(string(out), "release not found"):
-		return "", false, nil
-	case strings.Contains(string(out), "no assets match"):
-		return "", true, nil
-	default:
-		return "", false, fmt.Errorf("gh release download %s: %w: %s", tag, err, strings.TrimSpace(string(out)))
+		switch {
+		case strings.Contains(stderr, "release not found"):
+			return "", false, nil
+		case strings.Contains(stderr, "no assets match"):
+			return "", true, nil
+		}
+		return "", false, fmt.Errorf("gh release download %s: %w: %s", tag, err, strings.TrimSpace(stderr))
 	}
+	return parseSHA256(out), true, nil
+}
+
+// parseSHA256 returns the hex checksum that starts a .sha256 file, or "" when
+// the content does not start with one.
+func parseSHA256(b []byte) string {
+	f := strings.Fields(string(b))
+	if len(f) == 0 || len(f[0]) != 64 {
+		return ""
+	}
+	if _, err := hex.DecodeString(f[0]); err != nil {
+		return ""
+	}
+	return f[0]
 }
 
 func (GitHub) CreateRelease(tag, notes string, files ...string) error {
@@ -416,8 +431,11 @@ func Publish(f Forge, bd catalog.Bundle, r Released) (bool, error) {
 		return false, err
 	}
 	if found {
-		if sha == r.SHA256 {
+		switch sha {
+		case r.SHA256:
 			return false, nil
+		case "":
+			return false, fmt.Errorf("release %s exists without a readable %s.sha256 asset; fix or delete that release", tag, filepath.Base(r.Archive))
 		}
 		return false, fmt.Errorf("release %s already exists with different content; bump the version of bundle %s in bundle.yaml", tag, bd.Name)
 	}

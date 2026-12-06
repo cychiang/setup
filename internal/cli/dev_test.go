@@ -371,6 +371,15 @@ func TestReleaseWithNoNamesPublishesEveryBundleAndIsSafeToRepeat(t *testing.T) {
 	}
 }
 
+func TestPublishNamesAReleaseWithoutAChecksum(t *testing.T) {
+	e := newDevEnv(t)
+	forge := &fakeForge{published: map[string]string{"base/v0.1.0": ""}}
+	code, _, errs := release(t, e.work, forge, "base", "--out", filepath.Join(e.work, "dist"), "--allow-missing-scanners", "--publish")
+	if code == 0 || !strings.Contains(errs, "without a readable base-0.1.0.tar.gz.sha256") || len(forge.created) != 0 {
+		t.Fatalf("a release without its checksum must fail with its own message: exit %d, created %v\n%s", code, forge.created, errs)
+	}
+}
+
 func TestPublishRefusesChangedContentUnderAPublishedVersionAndKeepsGoing(t *testing.T) {
 	e := newDevEnv(t)
 	forge := &fakeForge{}
