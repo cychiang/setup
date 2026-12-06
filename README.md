@@ -128,8 +128,7 @@ The link lives in `setup.local.yaml`, which init adds to `.gitignore`. Dev build
 | `diagrams-and-charts` | type | Choosing and drawing the right diagram or chart, with labelled units and sourced data, and `proving-improvements` for before and after measurements with spread and a noise check. |
 | `pdf-reports` | type | Structured PDF reports with cited sources, built with Typst. Suggests `diagrams-and-charts`. |
 | `data-analysis` | type | `data-collection` (raw data kept unchanged, every source recorded, fetch and clean scripts), plus `explore-data`, `statistical-analysis` and `validate-data` from `anthropics/knowledge-work-plugins` (Apache-2.0). Suggests `diagrams-and-charts` and `pdf-reports`. |
-| `writing` | type | `unslop` and `technical-writing` from `backnotprop/pstack` (MIT). AGENTS.md tells the agent to read them before it writes docs, PR descriptions, commit messages and longer replies. |
-| `pstack` | type | The 24 pstack `principle-*` skills and `benchmark-checklist` from `backnotprop/pstack` (MIT). AGENTS.md makes the agent read the core principles before its first edit. Suggests `writing` and `tdd`. |
+| `pstack` | type | Shape B of pstack from `backnotprop/pstack` (MIT), 29 skills: the 24 `principle-*` skills, `unslop`, `technical-writing`, `tdd`, `benchmark-checklist` and `typescript-best-practices`. These skills do not load on their own, so the AGENTS.md block names when to read each one, for example the core principles before the first edit and `unslop` before writing a doc. |
 | `tdd` | type | `test-driven-development` from `obra/superpowers` (MIT). |
 | `playwright` | type | `playwright-cli`, Microsoft's official agent skill for browser automation and Playwright tests (Apache-2.0). Matches `@playwright/cli` 0.1.25. |
 | `mobile-testing` | type | `maestro`, end-to-end tests for iOS and Android apps with the Maestro CLI, written from the Maestro docs (Apache-2.0). |
