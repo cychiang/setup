@@ -1,0 +1,69 @@
+baseURL: https://cychiang.github.io/setup/
+title: setup
+locale: en-US
+enableRobotsTXT: true
+enableGitInfo: false
+disableKinds: [taxonomy, term, rss]
+
+module:
+  proxy: direct
+  hugoVersion:
+    extended: true
+    min: 0.160.1
+  imports:
+    - path: github.com/docsy/docsy/theme
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+    extensions:
+      typographer:
+        disable: true
+  highlight:
+    noClasses: false
+  tableOfContents:
+    startLevel: 2
+    endLevel: 3
+
+outputs:
+  home: [HTML]
+  section: [HTML]
+
+params:
+  description: Project-scoped, versioned skill bundles for Claude Code, Codex and Cursor.
+  github_repo: https://github.com/cychiang/setup
+  github_subdir: site
+  github_branch: main
+  copyright: The setup authors
+  offlineSearch: true
+  ui:
+    showLightDarkModeMenu: true
+    sidebar_menu_compact: true
+    sidebar_menu_foldable: true
+    breadcrumb_disable: false
+    navbar_logo: false
+    feedback:
+      enable: false
+  links:
+    developer:
+      - name: GitHub
+        url: https://github.com/cychiang/setup
+        icon: fab fa-github
+        desc: Source code, issues and releases
+
+menu:
+  main:
+    - name: Docs
+      pageRef: /docs
+      weight: 10
+    - name: Bundles
+      pageRef: /docs/catalog
+      weight: 20
+    - name: GitHub
+      url: https://github.com/cychiang/setup
+      weight: 99
+      pre: "<i class='fab fa-github pe-1'></i>"

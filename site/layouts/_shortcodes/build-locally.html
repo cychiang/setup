@@ -1,0 +1,12 @@
+{{/* Steps to release bundles from a clone and init from the local archives.
+  Use on pages whose bundles are not yet published to the default catalog.
+  Param: bundles, the comma-separated list passed to setup init. */ -}}
+{{ $bundles := .Get "bundles" -}}
+{{ if not $bundles }}{{ errorf "build-locally needs bundles=" }}{{ end -}}
+{{ $names := delimit (split $bundles ",") " " -}}
+<div class="alert alert-info" role="alert">
+<p class="alert-heading fw-semibold">Not yet on the default catalog</p>
+<p>Some of these bundles have no release on <code>github:cychiang/setup</code> yet, so <code>setup init</code> without <code>--catalog</code> fails for them.
+Until they are published, release them from a clone and point init at the archives:</p>
+{{ highlight (printf "git clone https://github.com/cychiang/setup.git\ncd setup\nfor b in %s; do\n  setup bundle release \"$b\" --out dist --allow-missing-scanners\ndone\n\ncd ../my-project\nsetup init --bundles %s --catalog ../setup/dist" $names $bundles) "sh" "" }}
+</div>

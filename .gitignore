@@ -1,3 +1,10 @@
 bin/
 dist/
 .claude/worktrees/
+site/public/
+site/resources/
+site/node_modules/
+site/.bin/
+site/.hugo_build.lock
+site/data/catalog.json
+site/data/sources.yaml
