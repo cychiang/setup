@@ -1,0 +1,58 @@
+# Builds the website with make site and deploys it to GitHub Pages.
+# Pages must be enabled in the repo settings with "GitHub Actions" as the source.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - bundles/**
+      - scripts/site-catalog.sh
+      - .github/workflows/site.yml
+  pull_request:
+    paths:
+      - site/**
+      - bundles/**
+      - scripts/site-catalog.sh
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Build the site
+        run: make site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/public
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

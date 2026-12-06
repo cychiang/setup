@@ -1,0 +1,57 @@
+{{/* Bundle catalog from data/catalog.json (setup bundle list --json),
+  data/sources.yaml (bundles/sources.yaml) and data/licenses.yaml. */ -}}
+{{ $catalog := hugo.Data.catalog -}}
+{{ if not $catalog -}}
+  {{ errorf "data/catalog.json is missing: run scripts/site-catalog.sh (make site does)" -}}
+{{ end -}}
+<div class="table-responsive">
+<table class="table catalog-table">
+<thead>
+<tr><th>Bundle</th><th>Layer</th><th>Version</th><th>Skills</th><th>Description</th><th>Source and license</th></tr>
+</thead>
+<tbody>
+{{ range $layer := slice "base" "domain" "type" -}}
+{{ range where $catalog "layer" $layer -}}
+  {{ $skills := slice -}}
+  {{ $sources := slice -}}
+  {{ range .skills -}}
+    {{ $skills = $skills | append (path.Base .) -}}
+    {{ if hasPrefix . "local:" -}}
+      {{ $sources = $sources | append "local" -}}
+    {{ else -}}
+      {{ $sources = $sources | append (index (split . "/") 0) -}}
+    {{ end -}}
+  {{ end -}}
+  {{ $sources = $sources | uniq -}}
+<tr id="{{ .name }}">
+  <td><code>{{ .name }}</code></td>
+  <td>{{ .layer }}</td>
+  <td>{{ .version }}</td>
+  <td>
+    {{- if gt (len $skills) 3 -}}
+    <details><summary>{{ len $skills }} skills</summary>{{ delimit $skills ", " }}</details>
+    {{- else -}}
+    {{ delimit $skills ", " }}
+    {{- end -}}
+  </td>
+  <td>{{ .description }}</td>
+  <td>
+    {{- range $i, $s := $sources -}}
+      {{- if $i }}<br>{{ end -}}
+      {{- if eq $s "local" -}}
+        this repo
+      {{- else -}}
+        {{- $url := index hugo.Data.sources $s -}}
+        {{- if not $url }}{{ errorf "source %q is not in bundles/sources.yaml" $s }}{{ end -}}
+        {{- $lic := index hugo.Data.licenses $s -}}
+        {{- if not $lic }}{{ errorf "source %q has no license in site/data/licenses.yaml" $s }}{{ end -}}
+        <a href="{{ $url }}">{{ path.Base $url }}</a> ({{ $lic }})
+      {{- end -}}
+    {{- end -}}
+  </td>
+</tr>
+{{ end -}}
+{{ end -}}
+</tbody>
+</table>
+</div>

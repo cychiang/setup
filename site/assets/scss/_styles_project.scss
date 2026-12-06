@@ -1,0 +1,149 @@
+// Home page: hero, quickstart, purpose statement and use-case cards.
+
+.td-cover-block {
+  .display-1 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .hero-purpose {
+    font-size: 1.5rem;
+    max-width: 44rem;
+    margin: 1rem auto 1.5rem;
+  }
+
+  .hero-buttons .btn {
+    margin: 0 0.5rem 1rem;
+  }
+}
+
+.quickstart {
+  max-width: 58rem;
+  margin: 1.5rem auto 0;
+  text-align: left;
+
+  .quickstart-heading {
+    font-size: 1.5rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .quickstart-subtitle,
+  .quickstart-note {
+    text-align: center;
+    opacity: 0.85;
+  }
+
+  .quickstart-note {
+    font-size: 0.9rem;
+    margin-top: 0.75rem;
+  }
+
+  .highlight pre {
+    padding: 1rem 1.25rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+.td-box .purpose {
+  font-size: 1.6rem;
+  line-height: 1.4;
+  text-align: center;
+  max-width: 52rem;
+  margin: 0 auto;
+}
+
+.use-cases-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.use-case-card {
+  display: block;
+  padding: 1.25rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+
+  &:hover,
+  &:focus {
+    border-color: var(--bs-primary);
+    transform: translateY(-2px);
+    color: var(--bs-body-color);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--bs-secondary-color);
+  }
+
+  .title {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0.25rem 0 0.5rem;
+  }
+
+  .description {
+    font-size: 0.95rem;
+  }
+}
+
+// Diagrams and their captions, on the home page and in the docs.
+
+pre.mermaid {
+  background: transparent;
+  text-align: center;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.diagram-caption {
+  text-align: center;
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--bs-secondary-color);
+  margin-bottom: 1.5rem;
+}
+
+// Bundle catalog table.
+
+.catalog-table {
+  font-size: 0.9rem;
+
+  td:nth-child(5) {
+    min-width: 14rem;
+  }
+
+  summary {
+    cursor: pointer;
+    white-space: nowrap;
+  }
+}
+
+// Keep the page toolbar to "View page source" and "Edit this page".
+.td-page-meta__child,
+.td-page-meta__issue {
+  display: none !important;
+}
+
+// Wrap long commands instead of hiding them behind a horizontal scroll.
+// The copy button still copies the exact text.
+.td-content pre:not(.mermaid),
+.quickstart pre {
+  &,
+  code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

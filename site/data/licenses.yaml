@@ -1,0 +1,8 @@
+# License of each third-party source in bundles/sources.yaml, read from the
+# LICENSE file at the commit pinned in bundles/sources.lock. The catalog page
+# fails to build when a source has no entry here.
+anthropic-kwp: Apache-2.0
+gamedev-skills: Apache-2.0
+microsoft-playwright-cli: Apache-2.0
+obra-superpowers: MIT
+pstack: MIT

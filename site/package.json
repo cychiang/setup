@@ -1,0 +1,10 @@
+{
+  "name": "setup-site",
+  "private": true,
+  "description": "Website for setup. Pins the npm packages Docsy needs: Bootstrap, Font Awesome and Dart Sass.",
+  "devDependencies": {
+    "@fortawesome/fontawesome-free": "7.3.1",
+    "bootstrap": "5.3.8",
+    "sass-embedded": "1.106.1"
+  }
+}
