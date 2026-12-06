@@ -1,0 +1,24 @@
+name: game-design
+layer: domain
+version: 0.1.0
+description: "Engine-neutral game design. Game feel, level design, cameras, AI, procedural generation, saves, dialogue, game UI and input."
+suggests: [godot]
+skills:
+    - source: gamedev-skills
+      path: skills/disciplines/game-feel
+    - source: gamedev-skills
+      path: skills/disciplines/level-design
+    - source: gamedev-skills
+      path: skills/disciplines/camera-systems
+    - source: gamedev-skills
+      path: skills/disciplines/game-ai
+    - source: gamedev-skills
+      path: skills/disciplines/procedural-gen
+    - source: gamedev-skills
+      path: skills/disciplines/save-systems
+    - source: gamedev-skills
+      path: skills/disciplines/dialogue-systems
+    - source: gamedev-skills
+      path: skills/disciplines/game-ui-ux
+    - source: gamedev-skills
+      path: skills/disciplines/input-systems

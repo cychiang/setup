@@ -178,6 +178,9 @@ Every project gets `base`. Add the domain and type bundles the project needs, fo
 - a finance report project: `base,finance,concise-explaining,diagrams-and-charts,pdf-reports`
 - a data report project: `base,data-analysis,diagrams-and-charts,pdf-reports` (collect, analyze, check, then a PDF with charts)
 - a project that only needs clear explanations: `base,concise-explaining`
+- a web app: `base,tdd,playwright,writing` (and `pstack` for the full pstack principles)
+- a mobile app: `base,tdd,mobile-testing`
+- a Godot 2D platformer: `base,godot,game-design,platformer`. Pick the genre bundle that matches the game; add more than one if it mixes genres.
 
 ### 2. Run init
 

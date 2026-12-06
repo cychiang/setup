@@ -1,0 +1,38 @@
+name: godot
+layer: domain
+version: 0.1.0
+description: "Godot 4.7 engine skills. GDScript, scenes, signals, physics, tilemaps, 3D, UI, audio, shaders, export, headless tests, C# and multiplayer."
+suggests: [game-design]
+skills:
+    - source: gamedev-skills
+      path: skills/godot/godot-gdscript
+    - source: gamedev-skills
+      path: skills/godot/godot-nodes-scenes
+    - source: gamedev-skills
+      path: skills/godot/godot-signals-groups
+    - source: gamedev-skills
+      path: skills/godot/godot-resources
+    - source: gamedev-skills
+      path: skills/godot/godot-physics
+    - source: gamedev-skills
+      path: skills/godot/godot-2d-movement
+    - source: gamedev-skills
+      path: skills/godot/godot-tilemap
+    - source: gamedev-skills
+      path: skills/godot/godot-3d-essentials
+    - source: gamedev-skills
+      path: skills/godot/godot-animation
+    - source: gamedev-skills
+      path: skills/godot/godot-ui-control
+    - source: gamedev-skills
+      path: skills/godot/godot-audio
+    - source: gamedev-skills
+      path: skills/godot/godot-shaders
+    - source: gamedev-skills
+      path: skills/godot/godot-export
+    - source: gamedev-skills
+      path: skills/godot/godot-gdscript-headless-testing
+    - source: gamedev-skills
+      path: skills/godot/godot-csharp
+    - source: gamedev-skills
+      path: skills/godot/godot-multiplayer

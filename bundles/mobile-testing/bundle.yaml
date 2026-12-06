@@ -1,0 +1,7 @@
+name: mobile-testing
+layer: type
+version: 0.1.0
+description: "End-to-end tests for iOS and Android apps with the Maestro CLI. Flows, stable selectors, running on devices and in CI, and debugging failures."
+suggests: [tdd]
+skills:
+  - local: maestro

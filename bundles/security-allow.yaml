@@ -7,3 +7,7 @@
   sha256: fd0ebeb98dd4b61bfe4d3ec03c8b3d4e8392d7b7e610e2674b84e89c429c5b4f
   rule: skill-link
   reason: Same upstream CONNECTORS.md note as explore-data. No placeholders in this skill.
+- skill: principle-explain-the-number
+  sha256: 9ff93d8f61f56c3780f3b02522c04cbf0a931ec6030bfb4c922eb0b016be3ca3
+  rule: skill-link
+  reason: The link goes to the sibling benchmark-checklist skill, which ships in the same pstack bundle, so it resolves in .agents/skills after install.

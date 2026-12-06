@@ -1,0 +1,8 @@
+name: tdd
+layer: type
+version: 0.1.0
+description: "Test-driven development. Write a failing test, watch it fail, then write the least code that passes."
+suggests: []
+skills:
+    - source: obra-superpowers
+      path: skills/test-driven-development

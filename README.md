@@ -76,7 +76,7 @@ To build the bundles and initialize a project from the local archives:
 ```sh
 cd setup
 setup bundle check                      # validate every bundle
-for b in base finance concise-explaining diagrams-and-charts pdf-reports data-analysis; do
+for b in $(ls bundles/*/bundle.yaml | cut -d/ -f2); do
   setup bundle release "$b" --out dist --allow-missing-scanners
 done
 
@@ -124,10 +124,18 @@ The link lives in `setup.local.yaml`, which init adds to `.gitignore`. Dev build
 |---|---|---|
 | `base` | base | `setup-workbench`, a skill for adding, removing and updating bundles from inside the agent. Also general conventions. |
 | `finance` | domain | `money-precision` (decimals, rounding, currency) and `financial-statements` (adapted from `anthropics/knowledge-work-plugins`, Apache-2.0). |
-| `concise-explaining` | type | Answers that lead with the result and leave out filler. |
-| `diagrams-and-charts` | type | Choosing and drawing the right diagram or chart, with labelled units and sourced data. |
+| `concise-explaining` | type | Answers that lead with the result and leave out filler, and `explaining-problems` for bugs, fixes, incidents and decisions in an order a reader can trust. |
+| `diagrams-and-charts` | type | Choosing and drawing the right diagram or chart, with labelled units and sourced data, and `proving-improvements` for before and after measurements with spread and a noise check. |
 | `pdf-reports` | type | Structured PDF reports with cited sources, built with Typst. Suggests `diagrams-and-charts`. |
 | `data-analysis` | type | `data-collection` (raw data kept unchanged, every source recorded, fetch and clean scripts), plus `explore-data`, `statistical-analysis` and `validate-data` from `anthropics/knowledge-work-plugins` (Apache-2.0). Suggests `diagrams-and-charts` and `pdf-reports`. |
+| `writing` | type | `unslop` and `technical-writing` from `backnotprop/pstack` (MIT). AGENTS.md tells the agent to read them before it writes docs, PR descriptions, commit messages and longer replies. |
+| `pstack` | type | The 24 pstack `principle-*` skills and `benchmark-checklist` from `backnotprop/pstack` (MIT). AGENTS.md makes the agent read the core principles before its first edit. Suggests `writing` and `tdd`. |
+| `tdd` | type | `test-driven-development` from `obra/superpowers` (MIT). |
+| `playwright` | type | `playwright-cli`, Microsoft's official agent skill for browser automation and Playwright tests (Apache-2.0). Matches `@playwright/cli` 0.1.25. |
+| `mobile-testing` | type | `maestro`, end-to-end tests for iOS and Android apps with the Maestro CLI, written from the Maestro docs (Apache-2.0). |
+| `godot` | domain | 16 Godot 4.7 skills from `gamedev-skills/awesome-gamedev-agent-skills` (Apache-2.0): GDScript, scenes, physics, tilemaps, 3D, UI, audio, shaders, export, headless tests, C# and multiplayer. |
+| `game-design` | domain | 9 engine-neutral game design skills from the same source: game feel, level design, cameras, AI, procedural generation, saves, dialogue, game UI and input. |
+| `platformer`, `rpg`, `roguelike`, `puzzle` | type | One genre skill each from the same source. Each suggests `godot` and `game-design`. |
 
 ## Repository layout
 

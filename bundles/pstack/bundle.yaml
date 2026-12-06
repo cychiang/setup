@@ -1,0 +1,56 @@
+name: pstack
+layer: type
+version: 0.1.0
+description: "pstack engineering principles: smallest change, data shape first, root causes, proof on the real artifact, and a checklist for measured numbers."
+suggests: [writing, tdd]
+skills:
+    - source: pstack
+      path: skills/benchmark-checklist
+    - source: pstack
+      path: skills/principle-attack-the-premise
+    - source: pstack
+      path: skills/principle-boundary-discipline
+    - source: pstack
+      path: skills/principle-build-the-lever
+    - source: pstack
+      path: skills/principle-encode-lessons-in-structure
+    - source: pstack
+      path: skills/principle-exhaust-the-design-space
+    - source: pstack
+      path: skills/principle-experience-first
+    - source: pstack
+      path: skills/principle-explain-the-number
+    - source: pstack
+      path: skills/principle-fix-root-causes
+    - source: pstack
+      path: skills/principle-foundational-thinking
+    - source: pstack
+      path: skills/principle-guard-the-context-window
+    - source: pstack
+      path: skills/principle-laziness-protocol
+    - source: pstack
+      path: skills/principle-make-operations-idempotent
+    - source: pstack
+      path: skills/principle-migrate-callers-then-delete-legacy-apis
+    - source: pstack
+      path: skills/principle-minimize-reader-load
+    - source: pstack
+      path: skills/principle-model-the-domain
+    - source: pstack
+      path: skills/principle-never-block-on-the-human
+    - source: pstack
+      path: skills/principle-outcome-oriented-execution
+    - source: pstack
+      path: skills/principle-prove-it-works
+    - source: pstack
+      path: skills/principle-redesign-from-first-principles
+    - source: pstack
+      path: skills/principle-separate-before-serializing-shared-state
+    - source: pstack
+      path: skills/principle-sequence-verifiable-units
+    - source: pstack
+      path: skills/principle-subtract-before-you-add
+    - source: pstack
+      path: skills/principle-test-behavior-not-implementation
+    - source: pstack
+      path: skills/principle-type-system-discipline
