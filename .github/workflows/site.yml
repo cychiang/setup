@@ -10,6 +10,12 @@ on:
       - bundles/**
       - scripts/site-catalog.sh
       - .github/workflows/site.yml
+  pull_request:
+    paths:
+      - site/**
+      - bundles/**
+      - scripts/site-catalog.sh
+      - .github/workflows/site.yml
   workflow_dispatch:
 
 permissions:
@@ -18,7 +24,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -41,6 +47,7 @@ jobs:
           path: site/public
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:
