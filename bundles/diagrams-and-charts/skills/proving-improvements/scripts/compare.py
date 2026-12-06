@@ -32,12 +32,18 @@ def main():
 
     runs, failed = {}, {}
     with open(a.csv, newline="") as f:
-        for row in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        if not {"variant", "value"} <= set(reader.fieldnames or []):
+            sys.exit(f"{a.csv}: need columns variant,value (found {reader.fieldnames})")
+        for line, row in enumerate(reader, start=2):
             v = row["variant"].strip()
-            if row.get("ok", "").strip().lower() in FAILED:
+            if (row.get("ok") or "").strip().lower() in FAILED:
                 failed[v] = failed.get(v, 0) + 1
                 continue
-            runs.setdefault(v, []).append(float(row["value"]))
+            try:
+                runs.setdefault(v, []).append(float(row["value"]))
+            except (TypeError, ValueError):
+                sys.exit(f"{a.csv}:{line}: value {row['value']!r} is not a number")
 
     for v in (a.base, a.new):
         if len(runs.get(v, [])) < 2:
@@ -50,6 +56,8 @@ def main():
         print(f"{v}\t{r['n']}\t{r['median']:g}\t{r['q1']:g}\t{r['q3']:g}\t{r['min']:g}\t{r['max']:g}\t{failed.get(v, 0)}")
 
     b, n = s[a.base], s[a.new]
+    if b["median"] == 0:
+        sys.exit(f"INCONCLUSIVE: the {a.base} median is 0, so a percent change is undefined; report the absolute change instead")
     change = (n["median"] - b["median"]) / b["median"] * 100
     print(f"\nchange: {change:+.1f}% of the {a.base} median ({b['median']:g} -> {n['median']:g})")
 

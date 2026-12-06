@@ -30,7 +30,7 @@ A claim of improvement is only as good as the measurement behind it. Measure so 
 `scripts/compare.py` does this from a CSV with columns `variant,value` and an optional `ok` column. It prints median, quartiles, min and max per side, percent change of the median with its base, and a noise verdict. It excludes failed runs and warns about them. It refuses when a side has fewer than 2 good runs.
 
 ```bash
-python3 scripts/compare.py runs.csv --base before --new after   # add --higher-is-better for throughput or accuracy
+python3 .agents/skills/proving-improvements/scripts/compare.py runs.csv --base before --new after   # add --higher-is-better for throughput or accuracy
 ```
 
 ## Present

@@ -60,7 +60,9 @@ func (b *Builder) Resolve(bundle catalog.Bundle) (archive.Content, error) {
 			return archive.Content{}, fmt.Errorf("bundle %s: skill %s: no files in %s", bundle.Name, ref.SkillName(), dir)
 		}
 		for name, data := range attribution {
-			files[name] = data
+			if _, ok := files[name]; !ok {
+				files[name] = data
+			}
 		}
 		skills[ref.SkillName()] = files
 	}
