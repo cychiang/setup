@@ -77,14 +77,14 @@ State only what the agent cannot infer from the code, and put procedures in a sk
 
 ```sh
 setup bundle check   # all bundles
-setup bundle release finance --out dist
-setup bundle release finance --publish
+setup bundle release finance --out dist   # one bundle
+setup bundle release --publish            # every bundle not yet published
 ```
 
 Bump `version` in `bundle.yaml` whenever the content changes.
 `bundle release` runs the full check first and writes nothing if it fails.
 The same input always produces the same bytes.
-`--publish` also creates a GitHub release tagged `finance/v<version>` with `gh`.
+`--publish` also creates a GitHub release tagged `finance/v<version>` with `gh`. A version already published with the same content is skipped, so rerunning is safe.
 See [security and licensing]({{< relref "security" >}}) for what the check looks for.
 
 ## Try edits with dev mode

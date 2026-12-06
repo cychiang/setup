@@ -76,9 +76,7 @@ To build the bundles and initialize a project from the local archives:
 ```sh
 cd setup
 setup bundle check                      # validate every bundle
-for b in $(ls bundles/*/bundle.yaml | cut -d/ -f2); do
-  setup bundle release "$b" --out dist --allow-missing-scanners
-done
+setup bundle release --out dist --allow-missing-scanners   # every bundle; name some to build only those
 
 cd ~/Projects/my-report-project
 setup init --bundles base,finance,pdf-reports --catalog ~/path/to/setup/dist
@@ -87,7 +85,7 @@ setup check                             # prints "ok"
 
 Open Claude Code, Codex or Cursor in the project. The skills are available from the first turn.
 
-Without `--catalog`, init uses `SETUP_CATALOG` if it is set, and otherwise the built-in default `github:cychiang/setup`. Bundles must be published there with `setup bundle release <bundle> --publish` before the default works.
+Without `--catalog`, init uses `SETUP_CATALOG` if it is set, and otherwise the built-in default `github:cychiang/setup`. Bundles must be published there before the default works. `setup bundle release --publish` publishes every bundle whose version has no release yet and skips the ones already published, so it is safe to rerun.
 
 To see which third-party skills you can add, and which bundles exist:
 

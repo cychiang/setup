@@ -33,15 +33,12 @@ NH=$(echo "$HEADINGS" | wc -l | tr -d ' ')
 expect_code 0 "bundle check" "$SETUP" bundle check
 
 mkdir "$WORK/A" "$WORK/B"
-for b in $ALL; do
-	"$SETUP" bundle release "$b" --out "$WORK/A" --allow-missing-scanners >"$WORK/out.txt" 2>&1 \
-		|| { cat "$WORK/out.txt" >&2; fail "release $b"; }
-done
-pass "release all $NB bundles"
-for b in base finance; do
-	"$SETUP" bundle release "$b" --out "$WORK/B" --allow-missing-scanners >"$WORK/out.txt" 2>&1 \
-		|| { cat "$WORK/out.txt" >&2; fail "re-release $b"; }
-done
+"$SETUP" bundle release --out "$WORK/A" --allow-missing-scanners >"$WORK/out.txt" 2>&1 \
+	|| { cat "$WORK/out.txt" >&2; fail "release all bundles"; }
+[ "$(grep -c ': built ' "$WORK/out.txt")" -eq "$NB" ] || { cat "$WORK/out.txt" >&2; fail "release should build all $NB bundles"; }
+pass "release all $NB bundles in one command"
+"$SETUP" bundle release base finance --out "$WORK/B" --allow-missing-scanners >"$WORK/out.txt" 2>&1 \
+	|| { cat "$WORK/out.txt" >&2; fail "re-release base and finance"; }
 n=0
 for f in "$WORK"/B/*; do
 	cmp "$f" "$WORK/A/$(basename "$f")" || fail "archive $(basename "$f") differs between releases"

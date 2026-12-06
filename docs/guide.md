@@ -132,10 +132,10 @@ Bump `version` in `bundle.yaml` whenever the bundle's content changes. Then rele
 setup bundle release finance --out dist
 ```
 
-This writes `dist/finance-0.1.0.tar.gz` and `dist/finance-0.1.0.tar.gz.sha256`. The same input always produces the same bytes. The release step runs the full check first and writes nothing if the check fails. A version names one set of bytes: if `dist/finance-0.1.0.tar.gz` already exists with different content, the release fails and asks you to bump the version. Identical content is a no-op.
+This writes `dist/finance-0.1.0.tar.gz` and `dist/finance-0.1.0.tar.gz.sha256`. Name several bundles to build them together, or none to build every bundle in the catalog. A failure in one bundle does not stop the rest; the command exits non-zero at the end. The same input always produces the same bytes. The release step runs the full check first and writes nothing if the check fails. A version names one set of bytes: if `dist/finance-0.1.0.tar.gz` already exists with different content, the release fails and asks you to bump the version. Identical content is a no-op.
 
 - If an external scanner is missing, the release fails. Pass `--allow-missing-scanners` to release anyway.
-- Pass `--publish` to also create a GitHub release tagged `finance/v0.1.0`, using `gh`. It fails before building if that tag already exists, so bump the version first. Projects can then use `--catalog github:cychiang/setup`.
+- Pass `--publish` to also create a GitHub release tagged `finance/v0.1.0`, using `gh`. If that release already exists with the same archive checksum, the bundle is skipped; with different content, the release fails and asks you to bump the version. So `setup bundle release --publish` publishes everything new in the catalog and is safe to rerun. Projects can then use `--catalog github:cychiang/setup`.
 
 ### 8. Try edits in a project with dev mode
 
@@ -321,7 +321,7 @@ A cloud agent clones the repo into a fresh sandbox. You can set up a project for
 | `dev link active: ... run \`setup unlink\`` from `setup check` | The lock has bundles built from a local catalog. Run `setup unlink --catalog <dist-or-github:owner/repo>` to reinstall released bundles. Check passes afterwards. |
 | `run setup update to migrate this project to the current layout` from `setup check` | The project still has a layout an older version wrote: a version 1 lock, one `AGENTS.md` block per bundle, or skill copies in `.claude/skills`. Run `setup update`. A hand edit inside an old block or copy is a conflict, and `--force` replaces it. |
 | `medium [instructions-size] ...` from `bundle check`, release or a dev install | A bundle's instructions pass 15 lines, or all bundles together pass 60. It does not block anything. Move procedures into a skill and keep only short rules, so the project's own rules fit under Claude Code's 200-line target for AGENTS.md. |
-| `<file> already exists with different content` or `release <tag> already exists` from `bundle release` | A version names one set of bytes. Bump `version` in `bundle.yaml` and release again. |
+| `<file> already exists with different content` or `release <tag> already exists with different content` from `bundle release` | A version names one set of bytes. Bump `version` in `bundle.yaml` and release again. |
 | `medium [skill-link] ...` from `bundle check`, release or a dev install | A link in a skill points outside the skill folder or at a missing file. It does not block anything. Fix the link, inline the content, or add a `security-allow.yaml` entry for rule `skill-link`. |
 | `GitHub API rate limit reached` from `list`, `init` or `update` | Anonymous GitHub API calls are limited to 60 an hour per IP, and shared sandboxes often use them up. Set `GH_TOKEN` or `GITHUB_TOKEN`, for example `GH_TOKEN=$(gh auth token) setup list`. |
 | A skill doesn't appear in the agent | Start a new session or chat. In Claude Code, `/reload-skills` also works. |

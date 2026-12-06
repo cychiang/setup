@@ -196,10 +196,7 @@ func bundleCmd(args []string, env Env) error {
 		}
 		return bundleList(env, *catFlag, *asJSON)
 	case "release":
-		if len(pos) != 1 {
-			return usageError("bundle release <bundle> [--publish]")
-		}
-		return bundleRelease(env, *catFlag, pos[0], *out, *allowMissing, *publish)
+		return bundleRelease(env, *catFlag, pos, *out, *allowMissing, *publish)
 	}
 	return usageError("bundle: unknown subcommand " + sub)
 }
@@ -276,7 +273,10 @@ func bundleCheck(env Env, catFlag string, names []string, asJSON bool) error {
 	return nil
 }
 
-func bundleRelease(env Env, catFlag, name, out string, allowMissing, publish bool) error {
+// bundleRelease builds each named bundle, or every bundle when none is named,
+// and with publish creates the releases that do not exist yet. It keeps going
+// after a failure and exits non-zero if any bundle failed.
+func bundleRelease(env Env, catFlag string, names []string, out string, allowMissing, publish bool) error {
 	c, err := loadCatalog(env, catFlag, false)
 	if err != nil {
 		return err
@@ -296,26 +296,55 @@ func bundleRelease(env Env, catFlag, name, out string, allowMissing, publish boo
 	if !filepath.IsAbs(out) {
 		out = filepath.Join(env.Dir, out)
 	}
-	if publish {
-		bd, ok := c.Bundle(name)
+	var bundles []catalog.Bundle
+	for _, n := range names {
+		bd, ok := c.Bundle(n)
 		if !ok {
-			return fmt.Errorf("unknown bundle %q", name)
+			return fmt.Errorf("unknown bundle %q", n)
 		}
-		if err := build.CheckUnpublished(env.forge(), bd); err != nil {
-			return err
-		}
+		bundles = append(bundles, bd)
 	}
-	rel, rep, err := (&build.Builder{Catalog: c, Fetcher: f}).Release(name, build.ReleaseOptions{OutDir: out, AllowMissingScanners: allowMissing, Mtime: mtime})
+	if len(names) == 0 {
+		bundles = c.Bundles
+	}
+	b := &build.Builder{Catalog: c, Fetcher: f}
+	failed := 0
+	for _, bd := range bundles {
+		label := bd.Name + " " + bd.Version.String()
+		status, err := releaseOne(env, b, bd, build.ReleaseOptions{OutDir: out, AllowMissingScanners: allowMissing, Mtime: mtime}, publish)
+		if err != nil {
+			fmt.Fprintf(env.Err, "%s: %v\n", label, err)
+			failed++
+			continue
+		}
+		fmt.Fprintf(env.Out, "%s: %s\n", label, status)
+	}
+	if failed > 0 {
+		fmt.Fprintf(env.Err, "%d of %d bundles failed\n", failed, len(bundles))
+		return errExit
+	}
+	return nil
+}
+
+func releaseOne(env Env, b *build.Builder, bd catalog.Bundle, opt build.ReleaseOptions, publish bool) (string, error) {
+	rel, rep, err := b.Release(bd.Name, opt)
 	for _, fd := range rep.Findings {
 		fmt.Fprintln(env.Err, fd)
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
-	fmt.Fprintf(env.Out, "%s\nsha256 %s\n", rel.Archive, rel.SHA256)
-	if publish {
-		bd, _ := c.Bundle(name)
-		return build.Publish(env.forge(), bd, rel)
+	built := fmt.Sprintf("built %s (sha256 %s)", rel.Archive, rel.SHA256)
+	if !publish {
+		return built, nil
 	}
-	return nil
+	created, err := build.Publish(env.forge(), bd, rel)
+	switch {
+	case err != nil:
+		return "", err
+	case created:
+		return built + ", published " + build.Tag(bd), nil
+	default:
+		return built + ", already published as " + build.Tag(bd), nil
+	}
 }
