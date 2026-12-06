@@ -1,8 +1,8 @@
 name: pstack
 layer: type
 version: 0.1.0
-description: "pstack engineering principles: smallest change, data shape first, root causes, proof on the real artifact, and a checklist for measured numbers."
-suggests: [writing, tdd]
+description: "pstack working style. Engineering principles, prose without AI tells, technical-writing rules, TDD, a checklist for measured numbers and TypeScript practices."
+suggests: []
 skills:
     - source: pstack
       path: skills/benchmark-checklist
@@ -54,3 +54,11 @@ skills:
       path: skills/principle-test-behavior-not-implementation
     - source: pstack
       path: skills/principle-type-system-discipline
+    - source: pstack
+      path: skills/unslop
+    - source: pstack
+      path: skills/technical-writing
+    - source: pstack
+      path: skills/tdd
+    - source: pstack
+      path: skills/typescript-best-practices
