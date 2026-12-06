@@ -15,5 +15,3 @@ The agent gets:
 - `test-driven-development` from `obra/superpowers` (MIT).
 
 Maestro works the same for native, React Native and Flutter apps.
-
-{{< build-locally bundles="base,tdd,mobile-testing" >}}

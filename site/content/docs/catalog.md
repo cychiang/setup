@@ -6,7 +6,7 @@ weight: 40
 ---
 
 This table is generated from `bundles/*/bundle.yaml` each time the site is built, so it always matches the repo.
-Versions are the ones in the repo. A version reaches projects only after it is released.
+Versions are the ones in the repo. Every bundle here is released on the default catalog; a version bump reaches projects once it is published.
 Run `setup list` in a project to see what its catalog has released.
 
 {{< catalog-table >}}
