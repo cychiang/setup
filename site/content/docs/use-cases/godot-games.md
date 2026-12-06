@@ -18,5 +18,3 @@ The agent gets skills from `gamedev-skills/awesome-gamedev-agent-skills` (Apache
 - **One genre skill.** For example, `platformer` covers jump feel, wall jumps, hazards, checkpoints and one-way platforms.
 
 To skip an engine skill you do not need, list it under `disable` in `setup.yaml`, for example `disable: [godot/skills/godot-csharp]`.
-
-{{< build-locally bundles="base,godot,game-design,platformer" >}}

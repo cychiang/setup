@@ -24,5 +24,3 @@ These skills do not load on their own.
 The bundle's `AGENTS.md` block names when to read each one, for example the core principles before the first edit and `unslop` before writing a doc.
 
 `pstack` brings its own `tdd` skill. Use the `tdd` bundle instead when you do not want pstack.
-
-{{< build-locally bundles="base,pstack" >}}

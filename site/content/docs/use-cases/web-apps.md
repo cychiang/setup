@@ -22,5 +22,3 @@ setup init --bundles base,pstack,playwright
 
 `pstack` brings its own `tdd` skill, along with engineering principles and writing rules.
 See [pstack working style]({{< relref "pstack" >}}).
-
-{{< build-locally bundles="base,tdd,playwright" >}}
