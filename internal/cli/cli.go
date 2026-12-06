@@ -57,7 +57,8 @@ build mode:
   bundle add <bundle> <source>/<path> | --local <name>
   bundle remove <bundle> <skill>
   bundle check [<bundle>]
-  bundle release <bundle> [--publish] [--out dist] [--allow-missing-scanners]
+  bundle release [<bundle>...] [--publish] [--out dist] [--allow-missing-scanners]
+                       all bundles when none is named; --publish skips versions already published
 
 init mode:
   init --bundles a,b --catalog <dir|github:owner/repo> [--yes] [--json] [--force]

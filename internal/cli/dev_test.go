@@ -290,14 +290,31 @@ func TestCheckPointsLegacyProjectsAtUpdate(t *testing.T) {
 	}
 }
 
+// fakeForge records releases as tag -> archive checksum, read from the
+// .sha256 file passed to CreateRelease, the way GitHub would serve it back.
 type fakeForge struct {
-	released map[string]bool
-	created  []string
+	published map[string]string
+	created   []string
 }
 
-func (f *fakeForge) HasRelease(tag string) (bool, error) { return f.released[tag], nil }
+func (f *fakeForge) PublishedSHA256(tag, asset string) (string, bool, error) {
+	sha, ok := f.published[tag]
+	return sha, ok, nil
+}
 
 func (f *fakeForge) CreateRelease(tag, notes string, files ...string) error {
+	for _, file := range files {
+		if strings.HasSuffix(file, ".sha256") {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				return err
+			}
+			if f.published == nil {
+				f.published = map[string]string{}
+			}
+			f.published[tag] = strings.Fields(string(data))[0]
+		}
+	}
 	f.created = append(f.created, tag)
 	return nil
 }
@@ -332,24 +349,44 @@ func TestReleaseRefusesToOverwriteDifferentBytesForTheSameVersion(t *testing.T) 
 	}
 }
 
-func TestPublishRefusesAnExistingReleaseTag(t *testing.T) {
+func TestReleaseWithNoNamesPublishesEveryBundleAndIsSafeToRepeat(t *testing.T) {
 	e := newDevEnv(t)
 	dist := filepath.Join(e.work, "dist")
-	forge := &fakeForge{released: map[string]bool{"base/v0.1.0": true}}
+	forge := &fakeForge{}
 
-	code, _, errs := release(t, e.work, forge, "base", "--out", dist, "--allow-missing-scanners", "--publish")
+	code, out, errs := release(t, e.work, forge, "--out", dist, "--allow-missing-scanners", "--publish")
+	if code != 0 {
+		t.Fatalf("first publish: exit %d\n%s", code, errs)
+	}
+	if strings.Join(forge.created, " ") != "base/v0.1.0 finance/v0.1.0" {
+		t.Fatalf("created %v, want every bundle", forge.created)
+	}
+	if strings.Count(out, ", published ") != 2 {
+		t.Fatalf("each bundle should report published:\n%s", out)
+	}
+
+	code, out, errs = release(t, e.work, forge, "--out", dist, "--allow-missing-scanners", "--publish")
+	if code != 0 || len(forge.created) != 2 || strings.Count(out, "already published") != 2 {
+		t.Fatalf("a repeat must publish nothing and succeed: exit %d, created %v\n%s\n%s", code, forge.created, out, errs)
+	}
+}
+
+func TestPublishRefusesChangedContentUnderAPublishedVersionAndKeepsGoing(t *testing.T) {
+	e := newDevEnv(t)
+	forge := &fakeForge{}
+	if code, _, errs := release(t, e.work, forge, "--out", filepath.Join(e.work, "a"), "--allow-missing-scanners", "--publish"); code != 0 {
+		t.Fatalf("first publish: %s", errs)
+	}
+
+	write(t, e.work, "bundles/base/instructions/conventions.md", "Base conventions, changed.\n")
+	code, out, errs := release(t, e.work, forge, "base", "finance", "--out", filepath.Join(e.work, "b"), "--allow-missing-scanners", "--publish")
 	if code == 0 || !strings.Contains(errs, "base/v0.1.0") || !strings.Contains(errs, "bump the version") {
-		t.Fatalf("an existing tag must fail naming the tag: exit %d\n%s", code, errs)
+		t.Fatalf("changed content under a published version must fail naming the tag: exit %d\n%s", code, errs)
 	}
-	if len(forge.created) != 0 || exists(dist, "base-0.1.0.tar.gz") {
-		t.Fatalf("nothing may be built or published: created %v", forge.created)
+	if !strings.Contains(out, "finance 0.1.0: built") || !strings.Contains(errs, "1 of 2 bundles failed") {
+		t.Fatalf("finance should still be processed after base fails:\n%s\n%s", out, errs)
 	}
-
-	forge.released = nil
-	if code, _, errs := release(t, e.work, forge, "base", "--out", dist, "--allow-missing-scanners", "--publish"); code != 0 {
-		t.Fatalf("publish of a new tag: %s", errs)
-	}
-	if len(forge.created) != 1 || forge.created[0] != "base/v0.1.0" {
-		t.Fatalf("created %v", forge.created)
+	if len(forge.created) != 2 {
+		t.Fatalf("nothing new may be published: created %v", forge.created)
 	}
 }

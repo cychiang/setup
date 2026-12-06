@@ -370,23 +370,29 @@ func Tag(bd catalog.Bundle) string { return fmt.Sprintf("%s/v%s", bd.Name, bd.Ve
 
 // Forge is the place releases are published to.
 type Forge interface {
-	// HasRelease reports whether a release with this tag exists.
-	HasRelease(tag string) (bool, error)
+	// PublishedSHA256 returns the checksum recorded in the release asset
+	// <asset>.sha256 of release tag, and whether that release exists.
+	PublishedSHA256(tag, asset string) (sha string, found bool, err error)
 	CreateRelease(tag, notes string, files ...string) error
 }
 
 // GitHub publishes through the gh CLI.
 type GitHub struct{}
 
-func (GitHub) HasRelease(tag string) (bool, error) {
-	out, err := exec.Command("gh", "release", "view", tag).CombinedOutput()
+func (GitHub) PublishedSHA256(tag, asset string) (string, bool, error) {
+	out, err := exec.Command("gh", "release", "download", tag, "--pattern", asset+".sha256", "--output", "-").CombinedOutput()
 	switch {
 	case err == nil:
-		return true, nil
+		if f := strings.Fields(string(out)); len(f) > 0 {
+			return f[0], true, nil
+		}
+		return "", true, nil
 	case strings.Contains(string(out), "release not found"):
-		return false, nil
+		return "", false, nil
+	case strings.Contains(string(out), "no assets match"):
+		return "", true, nil
 	default:
-		return false, fmt.Errorf("gh release view %s: %w: %s", tag, err, strings.TrimSpace(string(out)))
+		return "", false, fmt.Errorf("gh release download %s: %w: %s", tag, err, strings.TrimSpace(string(out)))
 	}
 }
 
@@ -399,20 +405,21 @@ func (GitHub) CreateRelease(tag, notes string, files ...string) error {
 	return nil
 }
 
-// CheckUnpublished fails when the bundle version already has a release.
-func CheckUnpublished(f Forge, bd catalog.Bundle) error {
+// Publish creates the release <bundle>/v<version> and reports whether it did.
+// A release that already holds the same archive checksum is left alone, so
+// publishing is safe to repeat. One with different content is an error: the
+// version must be bumped instead.
+func Publish(f Forge, bd catalog.Bundle, r Released) (bool, error) {
 	tag := Tag(bd)
-	exists, err := f.HasRelease(tag)
+	sha, found, err := f.PublishedSHA256(tag, filepath.Base(r.Archive))
 	if err != nil {
-		return err
+		return false, err
 	}
-	if exists {
-		return fmt.Errorf("release %s already exists; bump the version of bundle %s in bundle.yaml", tag, bd.Name)
+	if found {
+		if sha == r.SHA256 {
+			return false, nil
+		}
+		return false, fmt.Errorf("release %s already exists with different content; bump the version of bundle %s in bundle.yaml", tag, bd.Name)
 	}
-	return nil
-}
-
-// Publish creates the release <bundle>/v<version>.
-func Publish(f Forge, bd catalog.Bundle, r Released) error {
-	return f.CreateRelease(Tag(bd), bd.Description, r.Archive, r.SumFile)
+	return true, f.CreateRelease(tag, bd.Description, r.Archive, r.SumFile)
 }

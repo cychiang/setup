@@ -51,7 +51,7 @@ Running it with no new versions and no edits writes nothing.
 ## Released bytes never change
 
 A bundle version names one set of bytes.
-`bundle release` refuses to replace an existing archive of the same version with different content, and `--publish` fails if the tag already exists.
+`bundle release` refuses to replace an existing archive of the same version with different content, and `--publish` skips a version already published with the same content and fails if the content differs.
 That keeps every checksum in every project lock valid.
 
 ## Dev-built bundles

@@ -41,7 +41,7 @@ Run these in a clone of the catalog repo. They read `./bundles` unless you pass 
 | `setup bundle add <bundle> --local <name>` | Adds a skill from `bundles/<bundle>/skills/<name>/`. |
 | `setup bundle remove <bundle> <skill>` | Removes a skill reference. A local skill folder stays on disk. |
 | `setup bundle check [<bundle>] [--json]` | Checks structure and runs the security gate. |
-| `setup bundle release <bundle> [--publish] [--out dist] [--allow-missing-scanners]` | Writes a reproducible archive and checksum. `--publish` also creates a GitHub release. |
+| `setup bundle release [<bundle>...] [--publish] [--out dist] [--allow-missing-scanners]` | Writes a reproducible archive and checksum for each named bundle, or every bundle when none is named. `--publish` also creates the GitHub releases that do not exist yet and skips versions already published with the same content. |
 
 ## Other
 
