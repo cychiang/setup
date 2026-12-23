@@ -131,6 +131,12 @@ Files land in the flow's `takeScreenshot/` folder. A path with `..` fails the fl
 | Filter by tag | `maestro test --include-tags=smoke .maestro/` | `flows/workspace-management/test-discovery-and-tags.md` |
 | Watch mode | `maestro test -c flow.yaml` | `maestro-cli/maestro-cli-commands-and-options.md` |
 | JUnit report | `maestro test --format junit --output report.xml .maestro/` | `flows/workspace-management/test-reports-and-artifacts.md` |
+| HTML report | `maestro test --format html-detailed --output report.html .maestro/` | `maestro test --help` (2.14.0) |
 | Artifact folder | `maestro test --test-output-dir=build/maestro .maestro/` | same |
+| All artifacts in one path | `maestro test --debug-output=build/maestro --flatten-debug-output .maestro/` | `maestro test --help` (2.14.0) |
+| Pick platform | `maestro test --platform=ios .maestro/` | `maestro test --help` (2.14.0) |
+| Start a device by model, OS, language | `maestro start-device --platform=ios --device-model=iPhone-17 --device-os=iOS-26-2 --device-locale=de_DE` | `maestro start-device --help` (2.14.0) |
+| Record a video | `maestro record flow.yaml out.mp4` | `maestro record --help` (2.14.0) |
+| MCP server for agents | `maestro mcp` | `maestro mcp` usage (2.14.0) |
 | View hierarchy | `maestro hierarchy` (`--compact` for CSV) | `maestro-cli/README.md`, CLI `PrintHierarchyCommand.kt` |
-| Validate syntax | `maestro check-syntax flow.yaml` | CLI `CheckSyntaxCommand.kt` |
+| Validate syntax | `maestro check-syntax a.yaml b.yaml` (`--format=JSON`, `-` for stdin) | CLI `CheckSyntaxCommand.kt`, `maestro check-syntax` usage (2.14.0) |
