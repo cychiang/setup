@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -79,11 +82,11 @@ func TestCatalogStates(t *testing.T) {
 		"git ls-remote https://x/unused HEAD":                                      "7777\tHEAD\n",
 		"git init --quiet --bare":                                                  "",
 		"git fetch --quiet --depth=1 --filter=blob:none https://x/moved bbbb cccc": "",
-		"git ls-tree -d bbbb -- skills/a skills/gone":                              "040000 tree t1\tskills/a\n040000 tree t2\tskills/gone\n",
-		"git ls-tree -d cccc -- skills/a skills/gone":                              "040000 tree t1\tskills/a\n", // skills/gone removed upstream
+		"git ls-tree -d -z bbbb -- skills/a skills/gone":                           "040000 tree t1\tskills/a\x00040000 tree t2\tskills/gone\x00",
+		"git ls-tree -d -z cccc -- skills/a skills/gone":                           "040000 tree t1\tskills/a\x00", // skills/gone removed upstream
 		"git fetch --quiet --depth=1 --filter=blob:none https://x/quiet eeee ffff": "",
-		"git ls-tree -d eeee -- skills/b":                                          "040000 tree t3\tskills/b\n",
-		"git ls-tree -d ffff -- skills/b":                                          "040000 tree t3\tskills/b\n",
+		"git ls-tree -d -z eeee -- skills/b":                                       "040000 tree t3\tskills/b\x00",
+		"git ls-tree -d -z ffff -- skills/b":                                       "040000 tree t3\tskills/b\x00",
 		// https://x/broken: the fetch fails, so the comparison cannot run
 		"maestro --version":          "2.14.0\n",
 		"godot --headless --version": "4.8.stable.official.6b1d9928d\n",
@@ -163,3 +166,61 @@ func TestNoNetworkIsUnknownNeverCurrent(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A real upstream over file://. GIT_DIR points at a repository of the user's,
+// as it does inside a git hook; the check must neither read nor change it.
+func TestSourceComparesShippedFoldersWithRealGit(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	tmp := t.TempDir()
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		cmd.Dir = dir
+		cmd.Env = gitEnv(os.Environ())
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(p, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	up := filepath.Join(tmp, "up")
+	git(tmp, "init", "-q", "-b", "main", up)
+	write(filepath.Join(up, "skills", "café", "SKILL.md"), "one")
+	write(filepath.Join(up, "skills", "other", "SKILL.md"), "one")
+	git(up, "add", "-A")
+	git(up, "commit", "-q", "-m", "pin")
+	pin := git(up, "rev-parse", "HEAD")
+	write(filepath.Join(up, "skills", "other", "SKILL.md"), "two")
+	git(up, "commit", "-q", "-am", "unshipped change")
+
+	mine := filepath.Join(tmp, "mine")
+	git(tmp, "init", "-q", mine)
+	git(mine, "commit", "-q", "--allow-empty", "-m", "mine")
+	t.Setenv("GIT_DIR", filepath.Join(mine, ".git"))
+
+	url := "file://" + up
+	c := &Checker{}
+	if r := c.source("up", url, pin, []string{"skills/café"}); r.State != Current {
+		t.Errorf("unshipped change: got %s (%s), want current", r.State, r.Note)
+	}
+	if r := c.source("up", url, pin, []string{"skills/other"}); r.State != Behind {
+		t.Errorf("shipped change: got %s (%s), want behind", r.State, r.Note)
+	}
+	if cfg, _ := os.ReadFile(filepath.Join(mine, ".git", "config")); strings.Contains(string(cfg), "bare = true") || strings.Contains(string(cfg), "promisor") {
+		t.Errorf("the user's repository was changed:\n%s", cfg)
+	}
+	if _, err := os.Stat(filepath.Join(mine, ".git", "shallow")); err == nil {
+		t.Error("the user's repository was made shallow")
+	}
+}

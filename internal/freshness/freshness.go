@@ -17,7 +17,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -88,7 +87,7 @@ func (c *Checker) run(dir, name string, args ...string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(gitEnv(os.Environ()), "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.Output()
 	if err != nil {
 		var ee *exec.ExitError
@@ -100,9 +99,31 @@ func (c *Checker) run(dir, name string, args ...string) (string, error) {
 	return string(out), nil
 }
 
+// gitEnv drops the variables that point git at a repository other than the
+// one in its working folder. Git sets GIT_DIR for hooks, and a write meant
+// for a temporary repository must never reach the user's own.
+func gitEnv(environ []string) []string {
+	var out []string
+	for _, kv := range environ {
+		switch k, _, _ := strings.Cut(kv, "="); k {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+			"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX":
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+// firstLine picks git's fatal message when there is one; warnings come first.
 func firstLine(s string) string {
-	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
-	return s
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	for _, l := range lines {
+		if strings.HasPrefix(l, "fatal:") || strings.HasPrefix(l, "error:") {
+			return l
+		}
+	}
+	return lines[0]
 }
 
 // store opens a catalog spec once per Checker, so one GitHub release list
@@ -437,7 +458,7 @@ func (c *Checker) source(name, url, pin string, paths []string) Row {
 			return unknown(r, "upstream HEAD moved; %s is not in the pinned commit", p)
 		}
 		if old[p] != now[p] {
-			changed = append(changed, path.Base(p))
+			changed = append(changed, p)
 		}
 	}
 	if len(changed) == 0 {
@@ -487,12 +508,12 @@ func (c *Checker) trees(url, pin, tip string, paths []string) (old, now map[stri
 // lsTree maps each path that exists in commit to its tree id. A path missing
 // from the commit is missing from the map.
 func (c *Checker) lsTree(dir, commit string, paths []string) (map[string]string, error) {
-	out, err := c.run(dir, "git", append([]string{"ls-tree", "-d", commit, "--"}, paths...)...)
+	out, err := c.run(dir, "git", append([]string{"ls-tree", "-d", "-z", commit, "--"}, paths...)...)
 	if err != nil {
 		return nil, err
 	}
 	ids := map[string]string{}
-	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+	for _, line := range strings.Split(out, "\x00") {
 		meta, p, ok := strings.Cut(line, "\t")
 		if f := strings.Fields(meta); ok && len(f) == 3 {
 			ids[p] = f[2]
