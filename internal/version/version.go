@@ -20,6 +20,15 @@ func String() string {
 	return format(Version, Commit, Date, info)
 }
 
+// Number is the version alone, as String reports it.
+func Number() string {
+	info, _ := debug.ReadBuildInfo()
+	if bv, _, _ := fromBuildInfo(info); Version == "dev" && bv != "" {
+		return bv
+	}
+	return Version
+}
+
 func format(version, commit, date string, info *debug.BuildInfo) string {
 	bv, bc, bd := fromBuildInfo(info)
 	if version == "dev" && bv != "" {

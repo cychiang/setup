@@ -36,3 +36,8 @@ skills:
       path: skills/godot/godot-csharp
     - source: gamedev-skills
       path: skills/godot/godot-multiplayer
+tools:
+  - name: godot
+    checked: "4.8"
+    version: [--headless, --version]
+    latest: github:godotengine/godot

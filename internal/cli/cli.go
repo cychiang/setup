@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 
@@ -22,6 +23,8 @@ type Env struct {
 	Getenv func(string) string
 	// Forge publishes releases; nil means GitHub through the gh CLI.
 	Forge build.Forge
+	// HTTP serves the requests of setup versions; nil means a default client.
+	HTTP *http.Client
 }
 
 func (e Env) forge() build.Forge {
@@ -66,6 +69,9 @@ init mode:
   list [--json] [--catalog <dir|github:owner/repo>]
                        bundles in the project's catalog, with what is installed
   outdated [--json]    update [<bundle>...] [--force]
+  versions [--root <dir>] [--catalog <dir>] [--json]
+                       compare setup, every project's bundles below a folder, and a source
+                       catalog's releases, upstream pins and tools with their newest versions
   check [--json]
   link <source-catalog-dir>
                        dev mode: build bundles from a local catalog; init --catalog <dir> does the same
@@ -121,6 +127,8 @@ func dispatch(args []string, env Env) error {
 		return listCmd(rest, env)
 	case "outdated":
 		return outdatedCmd(rest, env)
+	case "versions":
+		return versionsCmd(rest, env)
 	case "link":
 		return linkCmd(rest, env)
 	case "unlink":

@@ -49,6 +49,18 @@ This creates `bundles/healthcare/` with `bundle.yaml`, `skills/` and `instructio
 
 Open `bundles/healthcare/bundle.yaml` and fill in `description`. If another bundle pairs well with this one, list it under `suggests`. This is advice only, and nothing is installed automatically.
 
+If the skills were written against a particular version of a program, list it under `tools`, so `setup versions` can tell when the program or the skills fall behind:
+
+```yaml
+tools:
+  - name: maestro                       # the program on PATH
+    checked: 2.14.0                     # version the skills were checked against
+    version: [--version]                # flags that print the installed version
+    latest: github:mobile-dev-inc/maestro   # or npm:<package>
+```
+
+`setup versions` runs the program only from a catalog checkout, never from a downloaded bundle.
+
 ### 3. Find skills to add
 
 List the skills your registered sources offer, so you do not need to know their folder paths:
@@ -298,11 +310,14 @@ python3 .agents/skills/scratch-space/scripts/scratch.py clean --older-than 14 --
 
 ```sh
 setup outdated          # lists newer bundle versions; exit code 1 if any exist
+setup versions --root ~/Projects   # setup itself and every project below the folder
 setup update            # update all bundles
 setup update finance    # update one bundle
 setup add diagrams-and-charts
 setup remove pdf-reports
 ```
+
+`setup versions` changes nothing. It prints one row per thing it compared: the `setup` binary against the newest release, each project's bundles, and each dev-linked project's catalog checkout against its upstream branch. Run in a catalog checkout, or with `--catalog <dir>`, it also lists bundles whose `bundle.yaml` version is not released yet, upstream pins in `sources.lock` that are behind, and the tools that skills were checked against. Each row is `current`, `behind`, `unreleased` or `unknown`. A check that could not run, for example with no network, is `unknown`, and the command exits 1 unless every row is `current`.
 
 Before `update`, `add` or `remove` writes anything, it compares every generated file with `setup.lock`. If you edited a generated file by hand, the command stops and names the file. Choose one of these:
 

@@ -45,6 +45,16 @@ type Bundle struct {
 	Description string
 	Suggests    []string
 	Skills      []SkillRef
+	Tools       []Tool
+}
+
+// Tool is a program a bundle's skills were checked against. setup versions
+// compares the checked version with the installed and the newest release.
+type Tool struct {
+	Name    string   `yaml:"name"`    // the executable, looked up on PATH
+	Checked string   `yaml:"checked"` // version the skills were checked against
+	Version []string `yaml:"version"` // arguments that print the installed version
+	Latest  string   `yaml:"latest"`  // github:owner/repo or npm:package
 }
 
 type rawSkill struct {
@@ -60,6 +70,7 @@ type rawBundle struct {
 	Description string         `yaml:"description"`
 	Suggests    []string       `yaml:"suggests"`
 	Skills      []rawSkill     `yaml:"skills"`
+	Tools       []Tool         `yaml:"tools,omitempty"`
 }
 
 func ParseBundle(data []byte) (Bundle, error) {
@@ -72,7 +83,12 @@ func ParseBundle(data []byte) (Bundle, error) {
 	if !ValidBundleName(raw.Name) {
 		return Bundle{}, fmt.Errorf("bundle.yaml: invalid bundle name %q", raw.Name)
 	}
-	b := Bundle{Name: raw.Name, Layer: raw.Layer, Version: raw.Version, Description: raw.Description, Suggests: raw.Suggests}
+	b := Bundle{Name: raw.Name, Layer: raw.Layer, Version: raw.Version, Description: raw.Description, Suggests: raw.Suggests, Tools: raw.Tools}
+	for i, t := range raw.Tools {
+		if err := t.validate(); err != nil {
+			return Bundle{}, fmt.Errorf("bundle %s: tools[%d]: %w", b.Name, i, err)
+		}
+	}
 	seen := map[string]bool{}
 	for i, s := range raw.Skills {
 		var ref SkillRef
@@ -96,7 +112,7 @@ func ParseBundle(data []byte) (Bundle, error) {
 }
 
 func (b Bundle) Marshal() ([]byte, error) {
-	raw := rawBundle{Name: b.Name, Layer: b.Layer, Version: b.Version, Description: b.Description, Suggests: b.Suggests}
+	raw := rawBundle{Name: b.Name, Layer: b.Layer, Version: b.Version, Description: b.Description, Suggests: b.Suggests, Tools: b.Tools}
 	if raw.Suggests == nil {
 		raw.Suggests = []string{}
 	}
@@ -122,4 +138,32 @@ func Ref(bundle string, s SkillRef) string {
 		return s.Source + "/" + s.Path
 	}
 	return ""
+}
+
+var (
+	toolName    = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+	toolVersion = regexp.MustCompile(`^[0-9]+(\.[0-9]+)+$`)
+	toolArg     = regexp.MustCompile(`^-{1,2}[a-z0-9][a-z0-9-]*$`)
+	toolLatest  = regexp.MustCompile(`^(github:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+|npm:(@[a-z0-9._-]+/)?[a-z0-9._-]+)$`)
+)
+
+// validate keeps a tool entry to a plain program name and flags, because
+// setup versions runs it.
+func (t Tool) validate() error {
+	switch {
+	case !toolName.MatchString(t.Name):
+		return fmt.Errorf("name %q: want a program name such as maestro", t.Name)
+	case !toolVersion.MatchString(t.Checked):
+		return fmt.Errorf("checked %q: want a version such as 2.14.0 or 4.7", t.Checked)
+	case len(t.Version) == 0:
+		return fmt.Errorf("version: want the arguments that print the version, such as [--version]")
+	case !toolLatest.MatchString(t.Latest):
+		return fmt.Errorf("latest %q: want github:owner/repo or npm:package", t.Latest)
+	}
+	for _, a := range t.Version {
+		if !toolArg.MatchString(a) {
+			return fmt.Errorf("version argument %q: want a flag such as --version", a)
+		}
+	}
+	return nil
 }
