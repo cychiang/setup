@@ -121,7 +121,7 @@ The link lives in `setup.local.yaml`, which init adds to `.gitignore`. Dev build
 
 | Bundle | Layer | What it gives the agent |
 |---|---|---|
-| `base` | base | `setup-workbench`, a skill for adding, removing and updating bundles from inside the agent. Also general conventions. |
+| `base` | base | `setup-workbench`, a skill for adding, removing and updating bundles from inside the agent. `scratch-space`, one hidden place per project for worktrees, clones and binaries, with a tool that lists and deletes them. Also general conventions. |
 | `finance` | domain | `money-precision` (decimals, rounding, currency) and `financial-statements` (adapted from `anthropics/knowledge-work-plugins`, Apache-2.0). |
 | `concise-explaining` | type | Answers that lead with the result and leave out filler, and `explaining-problems` for bugs, fixes, incidents and decisions in an order a reader can trust. |
 | `diagrams-and-charts` | type | Choosing and drawing the right diagram or chart, with labelled units and sourced data, and `proving-improvements` for before and after measurements with spread and a noise check. |

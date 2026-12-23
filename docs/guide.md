@@ -283,6 +283,17 @@ If an agent ran `setup init` partway through a session, init prints an activatio
 
 The `base` bundle installs the `setup-workbench` skill. You can ask the agent things like "this project also needs PDF reports". The agent proposes the bundles that fit, waits for you to confirm, and then runs `setup add`.
 
+### 6. Clean up what agents leave behind
+
+The `base` bundle also installs the `scratch-space` skill. Agents then put worktrees, clones and binaries in `.agent-tmp/<task>/` inside the project, which Git ignores. Ask the agent "what did agents leave behind?", or run the tool yourself:
+
+```sh
+python3 .agents/skills/scratch-space/scripts/scratch.py list --under ~/Projects
+python3 .agents/skills/scratch-space/scripts/scratch.py clean --older-than 14 --under ~/Projects
+```
+
+`clean` only shows what it would delete until you add `--yes`. It keeps a task that holds uncommitted changes, commits it cannot find on a branch or a remote, or a settings file such as `.env` that the project does not have. Everything else is deleted without a warning: files that Git ignores, and files outside a Git repository. The tool trusts what a clone last saw of its remote, so a branch that was deleted on the remote since then still counts as pushed.
+
 ## Part 3. Keep projects current
 
 ```sh

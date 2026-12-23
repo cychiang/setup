@@ -1,7 +1,8 @@
 name: base
 layer: base
-version: 0.1.2
-description: Included in every project. The setup workbench skill and general working conventions.
+version: 0.2.0
+description: Included in every project. The setup workbench skill, one place for temporary files and worktrees, and general working conventions.
 suggests: []
 skills:
   - local: setup-workbench
+  - local: scratch-space
