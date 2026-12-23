@@ -8,3 +8,5 @@ site/.bin/
 site/.hugo_build.lock
 site/data/catalog.json
 site/data/sources.yaml
+__pycache__/
+.DS_Store

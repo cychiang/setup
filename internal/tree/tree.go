@@ -46,7 +46,9 @@ func ValidPath(p string) bool {
 	return path.Clean(p) == p && !path.IsAbs(p) && p != ".." && !strings.HasPrefix(p, "../")
 }
 
-// ReadDir loads every regular file under dir. Symlinks are rejected so a
+// ReadDir loads every regular file under dir, except what tools leave behind on
+// one machine (.git, __pycache__, .DS_Store), so a bundle's bytes do not depend
+// on where it was built. Symlinks are rejected so a
 // third-party skill cannot smuggle in files from outside its directory.
 func ReadDir(dir string) (Tree, error) {
 	t := Tree{}
@@ -55,9 +57,12 @@ func ReadDir(dir string) (Tree, error) {
 			return err
 		}
 		if d.IsDir() {
-			if d.Name() == ".git" {
+			if d.Name() == ".git" || d.Name() == "__pycache__" {
 				return filepath.SkipDir
 			}
+			return nil
+		}
+		if d.Name() == ".DS_Store" {
 			return nil
 		}
 		if !d.Type().IsRegular() {
