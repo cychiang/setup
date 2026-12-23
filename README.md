@@ -133,6 +133,7 @@ The link lives in `setup.local.yaml`, which init adds to `.gitignore`. Dev build
 | `tdd` | type | `test-driven-development` from `obra/superpowers` (MIT). |
 | `playwright` | type | `playwright-cli`, Microsoft's official agent skill for browser automation and Playwright tests (Apache-2.0). Matches `@playwright/cli` 0.1.27. |
 | `mobile-testing` | type | `maestro`, end-to-end tests for iOS and Android apps with the Maestro CLI, written from the Maestro docs (Apache-2.0). |
+| `credentials` | type | `onepassword`, credentials from one 1Password vault that the user picks. A bundled script lists names and passes secrets to programs without showing their values. Needs Python 3.9 or later and the 1Password CLI. |
 | `godot` | domain | 16 Godot 4.8 skills from `gamedev-skills/awesome-gamedev-agent-skills` (Apache-2.0): GDScript, scenes, physics, tilemaps, 3D, UI, audio, shaders, export, headless tests, C# and multiplayer. |
 | `game-design` | domain | 9 engine-neutral game design skills from the same source: game feel, level design, cameras, AI, procedural generation, saves, dialogue, game UI and input. |
 | `platformer`, `rpg`, `roguelike`, `puzzle` | type | One genre skill each from the same source. Each suggests `godot` and `game-design`. |
