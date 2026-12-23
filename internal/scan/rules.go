@@ -69,16 +69,19 @@ var (
 
 func isText(b []byte) bool { return utf8.Valid(b) && !bytes.Contains(b, []byte{0}) }
 
-// scriptExt lists extensions of files an agent may run, whatever bytes they hold.
-var scriptExt = map[string]bool{".sh": true, ".bash": true, ".zsh": true, ".py": true, ".js": true, ".mjs": true,
-	".cjs": true, ".ts": true, ".rb": true, ".pl": true, ".ps1": true, ".gd": true}
-
-// binary reports a file the rules treat as an asset: it holds a NUL byte, and it
-// is not a script by extension or by a #! first line. Shells drop NUL bytes and
-// run the rest, so a script stays a script whatever it holds.
-func binary(p string, b []byte) bool {
-	return bytes.Contains(b, []byte{0}) && !bytes.HasPrefix(b, []byte("#!")) && !scriptExt[strings.ToLower(path.Ext(p))]
+// assetExt lists the binary formats a skill may ship as assets. Their bytes are
+// random enough to form base64-like runs, !` lines and format characters, so
+// only curl-pipe-shell reads them. Every other file is checked as text,
+// whatever bytes it holds, because an agent can run any file with sh or python.
+var assetExt = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".bmp": true, ".ico": true,
+	".icns": true, ".tif": true, ".tiff": true, ".heic": true, ".avif": true, ".pdf": true,
+	".otf": true, ".ttf": true, ".ttc": true, ".woff": true, ".woff2": true,
+	".zip": true, ".gz": true, ".tgz": true, ".xz": true, ".bz2": true, ".7z": true,
+	".mp3": true, ".wav": true, ".ogg": true, ".flac": true, ".mp4": true, ".mov": true, ".webm": true,
 }
+
+func asset(p string) bool { return assetExt[strings.ToLower(path.Ext(p))] }
 
 // lineText returns a file's text for the line rules. A stray invalid byte or NUL
 // must not hide the rest of a file, so NULs are deleted, as shells do, and
@@ -100,13 +103,13 @@ func notText(s Subject) []Hit {
 }
 
 // lineRule matches re against each line. Only rules that stay quiet on random
-// bytes set onBinary; the others would block ordinary fonts, PDFs and images.
-func lineRule(re *regexp.Regexp, onBinary bool, msg string) func(Subject) []Hit {
+// bytes set onAssets; the others would block ordinary fonts, PDFs and images.
+func lineRule(re *regexp.Regexp, onAssets bool, msg string) func(Subject) []Hit {
 	return func(s Subject) []Hit {
 		files := s.Files
 		var hits []Hit
 		for _, p := range files.Paths() {
-			if !onBinary && binary(p, files[p]) {
+			if !onAssets && asset(p) {
 				continue
 			}
 			for i, line := range strings.Split(lineText(files[p]), "\n") {
@@ -137,12 +140,11 @@ func hiddenUnicode(s Subject) []Hit {
 	files := s.Files
 	var hits []Hit
 	for _, p := range files.Paths() {
-		// Random bytes in a binary file decode as format characters.
-		if binary(p, files[p]) {
+		if asset(p) {
 			continue
 		}
 		line := 1
-		for off, r := range strings.ToValidUTF8(string(files[p]), "\uFFFD") {
+		for off, r := range lineText(files[p]) {
 			if r == '\n' {
 				line++
 			}

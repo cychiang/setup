@@ -44,7 +44,7 @@ Structure errors always block. A scanner finding blocks `bundle check` and `bund
 - **Structure.** A duplicate skill name, a missing local skill, or an unpinned source.
 - **`frontmatter`.** Invalid `SKILL.md` frontmatter.
 - **`hidden-unicode`.** Invisible or bidirectional characters, tag characters, variation selectors, or a byte order mark that is not at the start of the file.
-- **`curl-pipe-shell`, `base64-blob`, `command-preamble`.** `curl ... | sh`, a long base64 blob, or a line that starts with `` !` ``. An invalid or NUL byte does not hide the rest of a file from these checks. Fonts, PDFs and images are checked only for `curl ... | sh`, so ordinary assets don't block.
+- **`curl-pipe-shell`, `base64-blob`, `command-preamble`.** `curl ... | sh`, a long base64 blob, or a line that starts with `` !` ``. An invalid or NUL byte does not hide the rest of a file from these checks. Files with an image, font, PDF, archive, audio or video extension are assets and are checked only for `curl ... | sh`, so ordinary assets don't block. Every other file gets every check.
 - **`not-text`.** A Markdown file that is not valid UTF-8.
 - **External scanners.** Any Gitleaks finding, or a skill-scanner finding of high severity or above, in `bundle check` or `bundle release`. In a dev build it only warns.
 
