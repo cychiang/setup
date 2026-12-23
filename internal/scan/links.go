@@ -69,10 +69,18 @@ func brokenLink(s Subject, from, target string) string {
 	// An encoded separator is not a separator to a Markdown renderer.
 	lower := strings.ToLower(target)
 	encodedSep := strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c")
+	raw := target
 	if dec, err := url.PathUnescape(target); err == nil {
 		target = dec
 	}
 	resolved := path.Join(path.Dir(from), target)
+	if self := "../" + s.Name; !encodedSep && (resolved == self || strings.HasPrefix(resolved, self+"/")) {
+		resolved = strings.TrimPrefix(strings.TrimPrefix(resolved, self), "/")
+		if resolved == "" {
+			resolved = "."
+		}
+	}
+	target = raw
 	switch {
 	case !encodedSep && strings.HasPrefix(resolved, "../") && inSibling(s, strings.TrimPrefix(resolved, "../")):
 		return ""
@@ -100,12 +108,9 @@ func has(files tree.Tree, p string) bool {
 }
 
 // inSibling reports whether p, a path relative to the skills folder, names a file
-// in this skill or another skill of the same bundle.
+// in another skill of the same bundle.
 func inSibling(s Subject, p string) bool {
 	name, rest, _ := strings.Cut(p, "/")
 	files, ok := s.Siblings[name]
-	if name == s.Name {
-		files, ok = s.Files, true
-	}
 	return ok && has(files, path.Clean(rest))
 }

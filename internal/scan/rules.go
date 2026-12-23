@@ -68,14 +68,11 @@ var (
 
 func isText(b []byte) bool { return utf8.Valid(b) && !bytes.Contains(b, []byte{0}) }
 
-// scannable returns a file's text for the content rules. A stray invalid byte must
-// not hide the rest of the file, so invalid sequences become U+FFFD. Files with a
-// NUL byte are binary and are skipped.
-func scannable(b []byte) (string, bool) {
-	if bytes.Contains(b, []byte{0}) {
-		return "", false
-	}
-	return strings.ToValidUTF8(string(b), "\uFFFD"), true
+// lineText returns a file's text for the line rules, which read every file. A
+// stray invalid byte or NUL must not hide the rest of a file, and shells drop NUL
+// bytes and run the rest, so NULs are deleted and invalid sequences become U+FFFD.
+func lineText(b []byte) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(string(b), "\x00", ""), "\uFFFD")
 }
 
 // notText flags Markdown that is not valid UTF-8. Markdown reaches the agent as
@@ -95,11 +92,7 @@ func lineRule(re *regexp.Regexp, msg string) func(Subject) []Hit {
 		files := s.Files
 		var hits []Hit
 		for _, p := range files.Paths() {
-			text, ok := scannable(files[p])
-			if !ok {
-				continue
-			}
-			for i, line := range strings.Split(text, "\n") {
+			for i, line := range strings.Split(lineText(files[p]), "\n") {
 				if re.MatchString(line) {
 					hits = append(hits, Hit{p, i + 1, msg})
 				}
@@ -127,12 +120,13 @@ func hiddenUnicode(s Subject) []Hit {
 	files := s.Files
 	var hits []Hit
 	for _, p := range files.Paths() {
-		text, ok := scannable(files[p])
-		if !ok {
+		// Random bytes in a binary file decode as format characters, so files with
+		// a NUL byte are skipped here; the line rules still read them.
+		if bytes.Contains(files[p], []byte{0}) {
 			continue
 		}
 		line := 1
-		for off, r := range text {
+		for off, r := range strings.ToValidUTF8(string(files[p]), "\uFFFD") {
 			if r == '\n' {
 				line++
 			}

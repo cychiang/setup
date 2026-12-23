@@ -69,8 +69,9 @@ func activation(rep project.Report) (skills, instr []string, note string) {
 	return skills, instr, sb.String()
 }
 
-func report(env Env, res project.Result, asJSON bool) error {
-	var warnings []string
+// report prints what an install changed. warnings are those already printed to
+// stderr while installing; --json output carries them too.
+func report(env Env, res project.Result, warnings []string, asJSON bool) error {
 	if n := res.InstructionLines; n > project.MaxInstructionLines {
 		w := fmt.Sprintf("the installed bundles add %d lines to AGENTS.md, over %d; it loads into every session, so drop bundles this project does not need", n, project.MaxInstructionLines)
 		warnings = append(warnings, w)
@@ -156,7 +157,11 @@ func resolveSpec(env Env, cfg project.Config, spec string) (resolved, error) {
 func install(env Env, cfg project.Config, r resolved, f *initFlags, opt project.Options) error {
 	cfg.Catalog = r.catalog
 	opt.Force = f.force
-	opt.Warn = func(w string) { fmt.Fprintln(env.Err, "warning:", w) }
+	var warnings []string
+	opt.Warn = func(w string) {
+		warnings = append(warnings, w)
+		fmt.Fprintln(env.Err, "warning:", w)
+	}
 	res, err := project.Install(env.Dir, cfg, r.src, opt)
 	if errors.Is(err, project.ErrConflicts) {
 		for _, c := range res.Report.Conflicts {
@@ -175,7 +180,7 @@ func install(env Env, cfg project.Config, r resolved, f *initFlags, opt project.
 		}
 		fmt.Fprintf(env.Err, "dev link active: bundles come from %s; `setup check` fails until `setup unlink`\n", r.link)
 	}
-	return report(env, res, f.asJSON)
+	return report(env, res, warnings, f.asJSON)
 }
 
 func installFrom(env Env, cfg project.Config, flagCatalog string, f *initFlags, opt project.Options) error {
