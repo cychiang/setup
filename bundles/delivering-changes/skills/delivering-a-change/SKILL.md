@@ -12,7 +12,7 @@ A change that cannot alter behaviour or meaning, such as a typo fix, needs only 
 1. **Agree on the goal.** Say in one sentence what will be different for the user and how you will know it works. Ask only when two readings lead to different results.
 2. **Build it.** Write a failing test first when behaviour changes. Make the smallest change that passes it.
 3. **Check it for real.** Run the project's own checks, then use the changed thing the way its user would.
-4. **Get an independent review.** Start a fresh agent that did not write the change. Give it the goal, the diff and permission to run things, but not your opinion of the result. When you cannot start one, write "not independently reviewed" in the handover.
-5. **Fix what it found.** Reproduce each finding, fix the real ones, and run step 3 again.
-6. **Bring the docs in line.** Search the whole project for the names, options and claims that the change touched. Correct every place that is now wrong or incomplete, including the changelog.
+4. **Bring the docs in line.** Search the whole project for the names, options and claims that the change touched. Correct every place that is now wrong or incomplete, including the changelog.
+5. **Get an independent review.** Start a fresh agent that did not write the change. Give it the goal and the whole diff, docs included, and ask it to run things but edit nothing. Do not tell it your opinion of the result. When you cannot start one, write "not independently reviewed" in the handover.
+6. **Fix what it found.** Reproduce each finding, fix the real ones, and run step 3 again. When a fix changes the approach, repeat step 5.
 7. **Hand over.** Say what changed, what you ran and what it showed, what is still open, and one or two commands the user can run to see it work. Leave merging, releasing, deploying and deleting to the user unless they asked for it.
