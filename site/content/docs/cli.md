@@ -18,6 +18,7 @@ Run these in a project.
 | `setup remove <bundle>...` | Removes bundles from the project. |
 | `setup list [--json] [--catalog <dir\|github:owner/repo>]` | Lists the bundles in the project's catalog, with what is installed. Works before init. |
 | `setup outdated [--json]` | Lists newer bundle versions. Exits 1 if any exist. |
+| `setup versions [--root <dir>] [--catalog <dir>] [--json]` | Compares setup, every project's bundles below a folder and, in a catalog checkout, unreleased bundles, upstream pins and tools with their newest versions. Changes nothing. Exits 1 unless everything is current; a check that could not run is `unknown`. |
 | `setup update [<bundle>...] [--force]` | Updates all bundles, or the ones named. |
 | `setup check [--json]` | Exits 1 when a generated file differs from `setup.lock`, or while dev bundles are in the lock. |
 | `setup link <source-catalog-dir>` | Dev mode. Builds bundles from a local catalog. `init --catalog <dir>` does the same. |

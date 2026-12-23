@@ -19,7 +19,7 @@ This project's skills and instructions come from the bundles listed in `setup.ya
 
 ## Commands
 
-Every command accepts `--json`. Pass `--yes` to run without prompts.
+The project commands below accept `--json`. Pass `--yes` to run without prompts.
 
 | Command | What it does |
 |---|---|
@@ -28,6 +28,7 @@ Every command accepts `--json`. Pass `--yes` to run without prompts.
 | `setup add <bundle>...` | Add bundles to an initialized project. |
 | `setup remove <bundle>...` | Remove bundles and their files. |
 | `setup outdated --json` | List bundles with newer versions. Exit code 1 means updates exist. |
+| `setup versions [--root <dir>] --json` | Compare setup itself, and every project's bundles below a folder, with the newest versions. Changes nothing. |
 | `setup update [<bundle>...]` | Update all bundles, or the named ones. |
 | `setup check` | Exit non-zero if generated files differ from `setup.lock`. Run it in CI. |
 
@@ -60,3 +61,14 @@ A bundle's `suggests` list names other bundles that pair well with it. It is adv
 ## Updates
 
 Run `setup outdated --json` when the user asks about updates or before a large task. Show the user which bundles are behind and the versions involved. Run `setup update` only after the user agrees, then run `setup check` and commit the result.
+
+When the user asks whether everything is up to date, run `setup versions --json`, with `--root <folder>` to cover every project below a folder. It changes nothing. Each row has a `state`:
+
+- `current`: checked, and nothing newer exists.
+- `behind`: a newer version exists. For `setup`, the binary itself is old. Tell the user to reinstall it.
+- `unreleased`: in a catalog checkout, `bundle.yaml` has a version that is not published yet.
+- `unknown`: the check could not run, for example with no network. The `note` says why. Never report an unknown row as up to date.
+
+In a catalog checkout, it also compares upstream pins in `sources.lock` and the tools that skills were checked against, such as `maestro`. A `dev-link` row is a project that builds bundles from a local catalog checkout; it is behind when that checkout is behind its upstream branch.
+
+Report the rows that are not `current`, grouped by what the user would do next. Change nothing until the user agrees. If `setup versions` is an unknown command, the installed `setup` predates it; say so, and that reinstalling setup is the first step.

@@ -133,6 +133,24 @@ func (g *GitHub) Versions(bundle string) ([]semver.Version, error) {
 	return out, nil
 }
 
+// ToolVersions lists the setup tool's own releases, tagged vX.Y.Z, which share
+// the repository with bundle releases.
+func (g *GitHub) ToolVersions() ([]semver.Version, error) {
+	rs, err := g.releases()
+	if err != nil {
+		return nil, err
+	}
+	var out []semver.Version
+	for _, r := range rs {
+		if ver, ok := strings.CutPrefix(r.Tag, "v"); ok {
+			if v, err := semver.Parse(ver); err == nil {
+				out = append(out, v)
+			}
+		}
+	}
+	return out, nil
+}
+
 func (g *GitHub) Fetch(bundle string, v semver.Version) ([]byte, string, error) {
 	rs, err := g.releases()
 	if err != nil {

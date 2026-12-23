@@ -5,3 +5,8 @@ description: "End-to-end tests for iOS and Android apps with the Maestro CLI. Fl
 suggests: [tdd]
 skills:
   - local: maestro
+tools:
+  - name: maestro
+    checked: 2.14.0
+    version: [--version]
+    latest: github:mobile-dev-inc/maestro
