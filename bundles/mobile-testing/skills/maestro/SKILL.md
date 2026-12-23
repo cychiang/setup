@@ -18,7 +18,7 @@ Maestro drives a real app on a simulator, emulator or device from the outside. A
 
 Run `maestro --version`. If it fails, stop and tell the user. Do not install Maestro yourself. Point the user to the official install guide at https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli. The CLI needs Java 17 or later. iOS needs Xcode. Android needs the Android SDK.
 
-Run `maestro list-devices` to see local simulators and emulators. Run `maestro start-device --platform=android` or `--platform=ios` to start one.
+Run `maestro list-devices` to see local simulators and emulators, and add `--platform=ios` or `--platform=android` to filter. Run `maestro start-device --platform=android` or `--platform=ios` to start one. `--device-model`, `--device-os` and `--device-locale` (such as `de_DE`) pick the model, OS version and language. Shut down any device you started when you finish.
 
 ## Project layout
 
@@ -103,42 +103,75 @@ tags:
 - Avoid coordinates (`point`). They break across screen sizes.
 - Do not add fixed delays. When something takes longer than 7 seconds, use `extendedWaitUntil` with `visible` or `notVisible` and a `timeout` in milliseconds.
 - Use `waitForAnimationToEnd` for long animations. Use `retryTapIfNoChange: true` on a `tapOn` that fires before the UI responds.
-- Run `maestro check-syntax <file>` to validate a flow before you run it.
+- Run `maestro check-syntax <file>...` to validate flows before you run them. It takes several files, or `-` for stdin, reports every problem at once, and prints JSON with `--format=JSON`. It does not check JavaScript or whether a command works on a given platform.
 
 ## Running
 
 - One flow: `maestro test .maestro/login.yaml`.
 - A suite: `maestro test .maestro/`.
-- A chosen device: `maestro --device=<id> test .maestro/`. Get the ID from `maestro list-devices`.
+- A chosen device: `maestro --device=<id> test .maestro/`. Get the ID from `maestro list-devices`. `--platform=ios` or `--platform=android` picks the platform when both kinds of device are running.
 - Watch mode while you edit: `maestro test -c .maestro/login.yaml`.
 - To find selectors, run `maestro hierarchy` with the app on the screen you need. Add `--compact` for CSV output. Maestro Studio is a separate desktop app for picking elements visually. The CLI no longer bundles it.
+- To drive a device from an agent session, `maestro mcp` serves Maestro's device commands as MCP tools over stdio.
+- To film a flow for a bug report, run `maestro record <flow> [<output.mp4>]`.
+
+## One command for local runs
+
+When the tests run only on a developer's machine, not in CI, give the project one command with a clear pass or fail. Copy [scripts/run-local.sh](scripts/run-local.sh) into the project, for example as `scripts/e2e.sh`, so the project owns it.
+
+```
+scripts/e2e.sh                                   # all flows in .maestro/
+scripts/e2e.sh --device=<id> .maestro/login.yaml # arguments go to maestro test
+```
+
+- It runs `maestro test` with a JUnit report and all artifacts under `build/maestro/`, emptied first. Set `MAESTRO_OUT` to change it.
+- It ends with one `PASS:` or `FAIL:` line and a matching exit code.
+- It fails when no report was written, the report lists no flows, a flow was skipped, or a flow failed.
+- List every flow that must run in `.maestro/expected-flows.txt`, one flow `name:` per line. A listed flow that did not run fails the command by name. Without the file, the command still fails when no flows ran.
+- Boot the device first, and shut it down afterwards if you started it.
 
 ## Debugging a failed run
 
 1. Read the CLI output for the failing command and selector.
-2. Open the run's artifact folder. It defaults to `~/.maestro/tests/<timestamp>/<flow>/`. Set it with `--test-output-dir`.
-3. Look at `screenshots/`. It holds the screen at the failing step.
-4. Look at `screen-hierarchy/`. It holds the view tree at that step. Check whether your selector's ID or text is in it.
-5. Read `commands.json` for each step's status and error, and `logs/` for `maestro.log`, device logs and any `crash-report.txt`.
+2. Open the run's artifact folder, `~/.maestro/tests/<timestamp>/<flow name>/` by default. The folder takes the flow's `name:`, or its file name when there is none. `maestro.log` sits one level up, in the timestamp folder.
+3. Look at `screenshots/`. Only a failed flow has it. It holds the screen at the failing step.
+4. Look at `screen-hierarchy/`, also only on failure. It holds the view tree at that step. Check whether your selector's ID or text is in it.
+5. Read `commands.json` for each step's status and error, `manifest.json` for the flow's summary, and `logs/` for device logs and any `crash-report.txt`.
 6. Add `takeScreenshot: <name>` before the failing step to capture intermediate states. Files land in `takeScreenshot/`.
-7. `--debug-output=<dir>` moves only `maestro.log`. Screenshots and `commands.json` follow `--test-output-dir`.
+7. `--test-output-dir=<dir>` moves the flow folders to `<dir>/<timestamp>/<flow name>/`, but `maestro.log` stays under `~/.maestro/tests`. `--debug-output=<dir>` moves both.
 
 To reproduce a bug, write the shortest flow that reaches the bad state and ends with an assertion that fails on the bug. Keep it as a regression test once the fix lands.
 
 ## CI
 
 ```
-maestro test --format junit --output build/maestro-report.xml --test-output-dir build/maestro-artifacts .maestro/
+maestro test --format junit --output build/maestro-report.xml \
+  --debug-output build/maestro-artifacts --flatten-debug-output .maestro/
 ```
 
-- `--format junit` writes the report to `--output`, default `report.xml`, outside the artifact folder. `--format html` gives a readable report.
+- `--debug-output` with `--flatten-debug-output` puts `maestro.log` and every flow folder in one fixed path, with no timestamp folder, which is what an upload step needs. Do not pair `--flatten-debug-output` with `--test-output-dir`: in 2.14.0 that run wrote no artifacts anywhere.
+- `--format junit` writes the report to `--output`, default `report.xml`, outside the artifact folder. `--format html` or `html-detailed` gives a readable report. Without `--format`, no report is written.
 - Upload both the report and the artifact folder from failed jobs.
 - Set `MAESTRO_CLI_NO_ANALYTICS=true` and `MAESTRO_DISABLE_UPDATE_CHECK=true` in CI.
-- `--shard-split=<n>` spreads flows across n connected devices.
+- `--shard-split=<n>` spreads flows across n connected devices. `--shard-all=<n>` runs every flow on each of n devices.
 - Install the app build on the device before `maestro test`. Maestro launches an installed app. It does not build one.
+
+### A job that runs no flows must fail
+
+A green job must mean flows ran and passed. `scripts/run-local.sh` makes the checks below and works in CI too. Maestro itself exits 1 when a folder has no flows or when tags filter out every flow. The usual way to a hollow green is around Maestro: a step skipped because a secret is missing, or a script that exits 0 early.
+
+- When a secret or input the flows need is missing, fail the job with a message naming it. Do not skip the step.
+- After the run, check the JUnit report. Fail when it is missing, has no `<testcase>`, has a `<skipped`, or lacks a flow you expect by name.
+
+```sh
+r=build/maestro-report.xml
+test -s "$r" || { echo "no Maestro report: no flows ran"; exit 1; }
+grep -q '<testcase ' "$r" || { echo "Maestro report has no flows"; exit 1; }
+! grep -q '<skipped' "$r" || { echo "Maestro skipped flows"; exit 1; }
+```
 
 See [references/commands.md](references/commands.md) for exact command syntax.
 
 ## Source
 
-Grounded in the Maestro documentation, https://github.com/mobile-dev-inc/maestro-docs at commit 6049edc146a5bf3f50c0f15a236147ebc19dc99e, licensed Apache-2.0. CLI flags were checked against https://github.com/mobile-dev-inc/maestro at commit c197ffccae72714262c009b1e3eba63e28451458 (Apache-2.0) and `maestro` 2.12.1 help output.
+Grounded in the Maestro documentation, https://github.com/mobile-dev-inc/maestro-docs at commit 6049edc146a5bf3f50c0f15a236147ebc19dc99e, licensed Apache-2.0. CLI flags were checked against https://github.com/mobile-dev-inc/maestro at commit c197ffccae72714262c009b1e3eba63e28451458 (Apache-2.0) and `maestro` 2.14.0 help output. Exit codes and artifact layouts were checked by running 2.14.0 on an iOS 26.3 simulator.
