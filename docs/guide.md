@@ -107,6 +107,7 @@ setup bundle check finance    # one bundle
 
 - **Structure.** A skill name is used twice, a local skill is missing, a source isn't pinned, or a SKILL.md frontmatter is invalid.
 - **Hidden Unicode.** The file contains invisible or bidirectional characters, tag characters, variation selectors, or a byte order mark (BOM) that isn't at the start of the file.
+- **Not text.** A Markdown file isn't valid UTF-8 (rule `not-text`). Other checks still read the rest of such a file.
 - **Dangerous patterns.** The file contains `curl ... | sh`, a long base64 blob, or a line starting with `` !` ``.
 
 The hidden-Unicode and dangerous-pattern checks also run on each bundle's `instructions/` files, because those load into AGENTS.md in every session. Their findings name `<bundle>/instructions`.

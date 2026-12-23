@@ -267,10 +267,26 @@ func TestCatalogTotalNoLongerWarnsButAProjectOver60Does(t *testing.T) {
 	if code, _, errs := run(t, small, "init", "--bundles", "alpha", "--catalog", e.cat, "--yes"); code != 0 || strings.Contains(errs, "lines to AGENTS.md") {
 		t.Fatalf("a project with one small bundle must not warn: exit %d\n%s", code, errs)
 	}
+	if code, out, errs := run(t, e.work, "bundle", "check", "alpha"); code != 0 || strings.Contains(out, "beta") {
+		t.Fatalf("bundle check alpha must not report other bundles: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
+	}
+	write(t, e.work, "bundles/beta/instructions/rules.md", lines(16))
+	if _, out, _ := run(t, e.work, "bundle", "check", "alpha"); strings.Contains(out, "instructions-size") {
+		t.Fatalf("the size warning for beta must not show when checking alpha:\n%s", out)
+	}
+	write(t, e.work, "bundles/beta/instructions/rules.md", lines(15))
+
 	big := t.TempDir()
 	code, _, errs := run(t, big, "init", "--bundles", strings.Join(names, ","), "--catalog", e.cat, "--yes")
 	if code != 0 || !strings.Contains(errs, "warning: the installed bundles add") || !strings.Contains(errs, "over 60") {
 		t.Fatalf("a project whose bundles add over 60 lines must warn and still succeed: exit %d\n%s", code, errs)
+	}
+
+	viaAdd := t.TempDir()
+	mustRun(t, viaAdd, "init", "--bundles", "alpha,beta,gamma", "--catalog", e.cat, "--yes")
+	code, out, errs := run(t, viaAdd, "add", "delta", "--json")
+	if code != 0 || !strings.Contains(out, `"warnings": [`) || !strings.Contains(out, "over 60") {
+		t.Fatalf("add --json must carry the budget warning: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
 	}
 }
 

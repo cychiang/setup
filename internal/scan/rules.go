@@ -52,6 +52,7 @@ type Subject struct {
 
 var Rules = []Rule{
 	{ID: "hidden-unicode", Severity: High, Content: true, Check: hiddenUnicode},
+	{ID: "not-text", Severity: High, Content: true, Check: notText},
 	{ID: "frontmatter", Severity: High, Check: frontmatter},
 	{ID: "curl-pipe-shell", Severity: High, Content: true, Check: lineRule(curlPipe, "downloads and pipes a script into a shell")},
 	{ID: "base64-blob", Severity: High, Content: true, Check: lineRule(base64Blob, "long base64 blob")},
@@ -67,15 +68,38 @@ var (
 
 func isText(b []byte) bool { return utf8.Valid(b) && !bytes.Contains(b, []byte{0}) }
 
+// scannable returns a file's text for the content rules. A stray invalid byte must
+// not hide the rest of the file, so invalid sequences become U+FFFD. Files with a
+// NUL byte are binary and are skipped.
+func scannable(b []byte) (string, bool) {
+	if bytes.Contains(b, []byte{0}) {
+		return "", false
+	}
+	return strings.ToValidUTF8(string(b), "\uFFFD"), true
+}
+
+// notText flags Markdown that is not valid UTF-8. Markdown reaches the agent as
+// text, from a skill or from AGENTS.md, so it must decode as what the scan read.
+func notText(s Subject) []Hit {
+	var hits []Hit
+	for _, p := range s.Files.Paths() {
+		if strings.HasSuffix(strings.ToLower(p), ".md") && !isText(s.Files[p]) {
+			hits = append(hits, Hit{p, 0, "Markdown file is not valid UTF-8 text"})
+		}
+	}
+	return hits
+}
+
 func lineRule(re *regexp.Regexp, msg string) func(Subject) []Hit {
 	return func(s Subject) []Hit {
 		files := s.Files
 		var hits []Hit
 		for _, p := range files.Paths() {
-			if !isText(files[p]) {
+			text, ok := scannable(files[p])
+			if !ok {
 				continue
 			}
-			for i, line := range strings.Split(string(files[p]), "\n") {
+			for i, line := range strings.Split(text, "\n") {
 				if re.MatchString(line) {
 					hits = append(hits, Hit{p, i + 1, msg})
 				}
@@ -103,11 +127,12 @@ func hiddenUnicode(s Subject) []Hit {
 	files := s.Files
 	var hits []Hit
 	for _, p := range files.Paths() {
-		if !isText(files[p]) {
+		text, ok := scannable(files[p])
+		if !ok {
 			continue
 		}
 		line := 1
-		for off, r := range string(files[p]) {
+		for off, r := range text {
 			if r == '\n' {
 				line++
 			}

@@ -38,6 +38,7 @@ type installResult struct {
 	Skills       []string             `json:"skills"`
 	Instructions []string             `json:"instructions"`
 	Note         string               `json:"activation_note"`
+	Warnings     []string             `json:"warnings"`
 }
 
 func activation(rep project.Report) (skills, instr []string, note string) {
@@ -69,14 +70,17 @@ func activation(rep project.Report) (skills, instr []string, note string) {
 }
 
 func report(env Env, res project.Result, asJSON bool) error {
+	var warnings []string
 	if n := res.InstructionLines; n > project.MaxInstructionLines {
-		fmt.Fprintf(env.Err, "warning: the installed bundles add %d lines to AGENTS.md, over %d; it loads into every session, so drop bundles this project does not need\n", n, project.MaxInstructionLines)
+		w := fmt.Sprintf("the installed bundles add %d lines to AGENTS.md, over %d; it loads into every session, so drop bundles this project does not need", n, project.MaxInstructionLines)
+		warnings = append(warnings, w)
+		fmt.Fprintln(env.Err, "warning: "+w)
 	}
 	skills, instr, note := activation(res.Report)
 	if asJSON {
 		return printJSON(env.Out, installResult{
 			Bundles: res.Bundles, Written: nonNil(res.Report.Written), Deleted: nonNil(res.Report.Deleted),
-			Skills: nonNil(skills), Instructions: nonNil(instr), Note: note,
+			Skills: nonNil(skills), Instructions: nonNil(instr), Note: note, Warnings: nonNil(warnings),
 		})
 	}
 	for _, b := range res.Bundles {
