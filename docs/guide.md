@@ -181,6 +181,7 @@ Every project gets `base`. Add the domain and type bundles the project needs, fo
 - a data report project: `base,data-analysis,diagrams-and-charts,pdf-reports` (collect, analyze, check, then a PDF with charts)
 - a project that only needs clear explanations: `base,concise-explaining`
 - a project whose results are shared as short web pages: `base,visual-reports`
+- a project where agents change code: add `delivering-changes`, so that each change gets an independent review and matching docs
 - a web app: `base,pstack,playwright` (`pstack` brings its own `tdd`; use the `tdd` bundle instead when you don't want pstack)
 - a mobile app: `base,tdd,mobile-testing`
 - a Godot 2D platformer: `base,godot,game-design,platformer`. Pick the genre bundle that matches the game; add more than one if it mixes genres.
@@ -327,6 +328,7 @@ A cloud agent clones the repo into a fresh sandbox. You can set up a project for
 | `warning: the installed bundles add N lines to AGENTS.md, over 60` from init, add, remove or update | The bundles this project installs add more than 60 lines to AGENTS.md. Nothing is blocked. Drop bundles the project does not need. |
 | `<file> already exists with different content` or `release <tag> already exists with different content` from `bundle release` | A version names one set of bytes. Bump `version` in `bundle.yaml` and release again. |
 | `medium [skill-link] ...` from `bundle check`, release or a dev install | A link in a skill points outside the skill folder or at a missing file. It does not block anything. Fix the link, inline the content, or add a `security-allow.yaml` entry for rule `skill-link`. |
+| `bundle "<name>" has no release` right after you published it | GitHub can serve a release list that is up to a minute old. Wait a minute and run the command again. |
 | `GitHub API rate limit reached` from `list`, `init` or `update` | Anonymous GitHub API calls are limited to 60 an hour per IP, and shared sandboxes often use them up. Set `GH_TOKEN` or `GITHUB_TOKEN`, for example `GH_TOKEN=$(gh auth token) setup list`. |
 | A skill doesn't appear in the agent | Start a new session or chat. In Claude Code, `/reload-skills` also works. |
 | A skill name collision during `bundle check` or `init` | Two bundles ship a skill with the same name. Rename one of them. Names must be unique across the catalog. |

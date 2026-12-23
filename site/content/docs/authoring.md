@@ -73,6 +73,16 @@ Put short Markdown snippets in `bundles/<bundle>/instructions/*.md`.
 Init places them in the managed block of the project's `AGENTS.md`.
 State only what the agent cannot infer from the code, and put procedures in a skill.
 
+### Write a workflow
+
+A workflow is a skill whose numbered steps tie other work together, such as review and docs. It needs no special format.
+See `delivering-a-change` in the `delivering-changes` bundle for an example.
+
+- Give each step an action and a result that someone can check.
+- Say what to do when a step cannot be done, and which small tasks may skip steps.
+- In the bundle's instructions, name the moment to start: "Before your first edit, read `.agents/skills/<name>/SKILL.md`". Agents tend to ignore a vague pointer.
+- Try it on fresh agents with and without the workflow. Score the files and logs they leave, not what they say they did.
+
 ## 5. Check and release
 
 ```sh
