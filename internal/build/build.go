@@ -188,13 +188,17 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 			return rep, nil, err
 		}
 		resolved = append(resolved, c)
+		rep.Findings = append(rep.Findings, scan.Bundle(c.Skills, allow)...)
 		for _, name := range sortedKeys(c.Skills) {
-			rep.Findings = append(rep.Findings, scan.Skill(name, c.Skills[name], allow)...)
 			if err := stageSkill(stage, name, c.Skills[name]); err != nil {
 				return rep, nil, err
 			}
 		}
 		rep.Findings = append(rep.Findings, scan.Instructions(bd.Name, c.Instructions, allow)...)
+		if n := instructionLines(c.Instructions); n > MaxBundleInstructionLines {
+			rep.Findings = append(rep.Findings, scan.Finding{RuleID: RuleInstructionsSize, Severity: scan.Medium, Skill: bd.Name, Path: "instructions",
+				Msg: fmt.Sprintf("%d lines, over the %d line limit for one bundle; AGENTS.md loads every session, so move procedures into a skill", n, MaxBundleInstructionLines)})
+		}
 		if err := stageSkill(stage, "_instructions/"+bd.Name, c.Instructions); err != nil {
 			return rep, nil, err
 		}
@@ -204,11 +208,6 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 			}
 		}
 	}
-	sizes, err := b.instructionSizeFindings()
-	if err != nil {
-		return rep, nil, err
-	}
-	rep.Findings = append(rep.Findings, sizes...)
 	ext, missing, err := scan.RunExternal(stage)
 	if err != nil {
 		return rep, nil, err
@@ -253,22 +252,6 @@ func instructionLines(in tree.Tree) int {
 		n += strings.Count(text, "\n") + 1
 	}
 	return n
-}
-
-func (b *Builder) instructionSizeFindings() ([]scan.Finding, error) {
-	var out []scan.Finding
-	for _, bd := range b.Catalog.Bundles {
-		in, err := readInstructions(filepath.Join(b.Catalog.BundleDir(bd.Name), "instructions"))
-		if err != nil {
-			return nil, err
-		}
-		n := instructionLines(in)
-		if n > MaxBundleInstructionLines {
-			out = append(out, scan.Finding{RuleID: RuleInstructionsSize, Severity: scan.Medium, Skill: bd.Name, Path: "instructions",
-				Msg: fmt.Sprintf("%d lines, over the %d line limit for one bundle; AGENTS.md loads every session, so move procedures into a skill", n, MaxBundleInstructionLines)})
-		}
-	}
-	return out, nil
 }
 
 func stageSkill(stage, name string, files tree.Tree) error {

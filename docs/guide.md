@@ -107,11 +107,12 @@ setup bundle check finance    # one bundle
 
 - **Structure.** A skill name is used twice, a local skill is missing, a source isn't pinned, or a SKILL.md frontmatter is invalid.
 - **Hidden Unicode.** The file contains invisible or bidirectional characters, tag characters, variation selectors, or a byte order mark (BOM) that isn't at the start of the file.
+- **Not text.** A Markdown file isn't valid UTF-8 (rule `not-text`). Other checks still read the rest of such a file.
 - **Dangerous patterns.** The file contains `curl ... | sh`, a long base64 blob, or a line starting with `` !` ``.
 
 The hidden-Unicode and dangerous-pattern checks also run on each bundle's `instructions/` files, because those load into AGENTS.md in every session. Their findings name `<bundle>/instructions`.
 
-`bundle check` also prints medium findings, which never fail the check or block a release or a dev install. A relative Markdown link or image that leaves the skill folder (such as `../../CONNECTORS.md`), or points at a file the skill does not contain, is one. It works in the source repo and breaks in an installed project. Fix the link, or suppress the finding with rule `skill-link`. Instructions over the line budgets of step 5 are another medium finding, rule `instructions-size`.
+`bundle check` also prints medium findings, which never fail the check or block a release or a dev install. A relative Markdown link or image that leaves the skill folder (such as `../../CONNECTORS.md`), or points at a file the skill does not contain, is one. It works in the source repo and breaks in an installed project. A link into another skill of the same bundle, such as `../benchmark-checklist/SKILL.md`, is fine, because bundle skills install side by side. Fix the link, or suppress the finding with rule `skill-link`. Instructions over the line budgets of step 5 are another medium finding, rule `instructions-size`.
 
 If Gitleaks or skill-scanner is on your PATH, `bundle check` runs it too. When one of them is missing, `check` prints a warning.
 
@@ -327,7 +328,7 @@ A cloud agent clones the repo into a fresh sandbox. You can set up a project for
 | `medium [instructions-size] ...` from `bundle check`, release or a dev install | A bundle's instructions pass 15 lines. It does not block anything. Move procedures into a skill and keep only short rules, so the project's own rules fit under Claude Code's 200-line target for AGENTS.md. |
 | `warning: the installed bundles add N lines to AGENTS.md, over 60` from init, add, remove or update | The bundles this project installs add more than 60 lines to AGENTS.md. Nothing is blocked. Drop bundles the project does not need. |
 | `<file> already exists with different content` or `release <tag> already exists with different content` from `bundle release` | A version names one set of bytes. Bump `version` in `bundle.yaml` and release again. |
-| `medium [skill-link] ...` from `bundle check`, release or a dev install | A link in a skill points outside the skill folder or at a missing file. It does not block anything. Fix the link, inline the content, or add a `security-allow.yaml` entry for rule `skill-link`. |
+| `medium [skill-link] ...` from `bundle check`, release or a dev install | A link in a skill points outside the skill folder, at a missing file, or at a skill that is not in the same bundle. It does not block anything. Fix the link, inline the content, or add a `security-allow.yaml` entry for rule `skill-link`. |
 | `bundle "<name>" has no release` right after you published it | GitHub can serve a release list that is up to a minute old. Wait a minute and run the command again. |
 | `GitHub API rate limit reached` from `list`, `init` or `update` | Anonymous GitHub API calls are limited to 60 an hour per IP, and shared sandboxes often use them up. Set `GH_TOKEN` or `GITHUB_TOKEN`, for example `GH_TOKEN=$(gh auth token) setup list`. |
 | A skill doesn't appear in the agent | Start a new session or chat. In Claude Code, `/reload-skills` also works. |

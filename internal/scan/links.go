@@ -19,8 +19,10 @@ var (
 
 // skillLinks flags Markdown links and images whose relative target resolves outside
 // the skill folder or to a file the skill does not contain. Once a skill is copied
-// into a project, such a link points at nothing.
-func skillLinks(_ string, files tree.Tree) []Hit {
+// into a project, such a link points at nothing. A link into another skill of the
+// same bundle is fine: bundle skills install side by side under .agents/skills.
+func skillLinks(s Subject) []Hit {
+	files := s.Files
 	var hits []Hit
 	for _, p := range files.Paths() {
 		if !strings.HasSuffix(strings.ToLower(p), ".md") || !isText(files[p]) {
@@ -36,7 +38,7 @@ func skillLinks(_ string, files tree.Tree) []Hit {
 				continue
 			}
 			for _, target := range linkTargets(codeSpan.ReplaceAllString(line, "")) {
-				if msg := brokenLink(files, p, target); msg != "" {
+				if msg := brokenLink(s, p, target); msg != "" {
 					hits = append(hits, Hit{p, i + 1, msg})
 				}
 			}
@@ -56,18 +58,34 @@ func linkTargets(line string) []string {
 	return out
 }
 
-func brokenLink(files tree.Tree, from, target string) string {
+func brokenLink(s Subject, from, target string) string {
+	files := s.Files
 	if i := strings.IndexAny(target, "#?"); i >= 0 {
 		target = target[:i]
 	}
 	if target == "" || strings.HasPrefix(target, "/") || urlScheme.MatchString(target) {
 		return ""
 	}
+	// An encoded separator is not a separator to a Markdown renderer, so the link
+	// names a file whose name holds a slash, which no skill can contain.
+	if lower := strings.ToLower(target); strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") {
+		return "link " + target + " encodes a path separator, so it points at nothing once rendered"
+	}
+	raw := target
 	if dec, err := url.PathUnescape(target); err == nil {
 		target = dec
 	}
 	resolved := path.Join(path.Dir(from), target)
+	if self := "../" + s.Name; resolved == self || strings.HasPrefix(resolved, self+"/") {
+		resolved = strings.TrimPrefix(strings.TrimPrefix(resolved, self), "/")
+		if resolved == "" {
+			resolved = "."
+		}
+	}
+	target = raw
 	switch {
+	case strings.HasPrefix(resolved, "../") && inSibling(s, strings.TrimPrefix(resolved, "../")):
+		return ""
 	case resolved == ".." || strings.HasPrefix(resolved, "../"):
 		return "link " + target + " leaves the skill folder, so it breaks once the skill is installed"
 	case !has(files, resolved):
@@ -89,4 +107,12 @@ func has(files tree.Tree, p string) bool {
 		}
 	}
 	return false
+}
+
+// inSibling reports whether p, a path relative to the skills folder, names a file
+// in another skill of the same bundle.
+func inSibling(s Subject, p string) bool {
+	name, rest, _ := strings.Cut(p, "/")
+	files, ok := s.Siblings[name]
+	return ok && has(files, path.Clean(rest))
 }

@@ -4,6 +4,7 @@ package scan
 import (
 	"bytes"
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
 	"unicode"
@@ -39,15 +40,24 @@ type Rule struct {
 	ID       string
 	Severity Severity
 	Content  bool
-	Check    func(skill string, files tree.Tree) []Hit
+	Check    func(Subject) []Hit
+}
+
+// Subject is what a rule inspects: one skill's files, keyed by path relative to
+// its folder, and the other skills of its bundle, which install beside it.
+type Subject struct {
+	Name     string
+	Files    tree.Tree
+	Siblings map[string]tree.Tree
 }
 
 var Rules = []Rule{
 	{ID: "hidden-unicode", Severity: High, Content: true, Check: hiddenUnicode},
+	{ID: "not-text", Severity: High, Content: true, Check: notText},
 	{ID: "frontmatter", Severity: High, Check: frontmatter},
-	{ID: "curl-pipe-shell", Severity: High, Content: true, Check: lineRule(curlPipe, "downloads and pipes a script into a shell")},
-	{ID: "base64-blob", Severity: High, Content: true, Check: lineRule(base64Blob, "long base64 blob")},
-	{ID: "command-preamble", Severity: High, Content: true, Check: lineRule(preamble, "line starts with a !` command preamble")},
+	{ID: "curl-pipe-shell", Severity: High, Content: true, Check: lineRule(curlPipe, true, "downloads and pipes a script into a shell")},
+	{ID: "base64-blob", Severity: High, Content: true, Check: lineRule(base64Blob, false, "long base64 blob")},
+	{ID: "command-preamble", Severity: High, Content: true, Check: lineRule(preamble, false, "line starts with a !` command preamble")},
 	{ID: "skill-link", Severity: Medium, Check: skillLinks},
 }
 
@@ -59,14 +69,50 @@ var (
 
 func isText(b []byte) bool { return utf8.Valid(b) && !bytes.Contains(b, []byte{0}) }
 
-func lineRule(re *regexp.Regexp, msg string) func(string, tree.Tree) []Hit {
-	return func(_ string, files tree.Tree) []Hit {
+// assetExt lists the binary formats a skill may ship as assets. Their bytes are
+// random enough to form base64-like runs, !` lines and format characters, so
+// only curl-pipe-shell reads them. Every other file is checked as text,
+// whatever bytes it holds, because an agent can run any file with sh or python.
+var assetExt = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".bmp": true, ".ico": true,
+	".icns": true, ".tif": true, ".tiff": true, ".heic": true, ".avif": true, ".pdf": true,
+	".otf": true, ".ttf": true, ".ttc": true, ".woff": true, ".woff2": true,
+	".zip": true, ".gz": true, ".tgz": true, ".xz": true, ".bz2": true, ".7z": true,
+	".mp3": true, ".wav": true, ".ogg": true, ".flac": true, ".mp4": true, ".mov": true, ".webm": true,
+}
+
+func asset(p string) bool { return assetExt[strings.ToLower(path.Ext(p))] }
+
+// lineText returns a file's text for the line rules. A stray invalid byte or NUL
+// must not hide the rest of a file, so NULs are deleted, as shells do, and
+// invalid sequences become U+FFFD.
+func lineText(b []byte) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(string(b), "\x00", ""), "\uFFFD")
+}
+
+// notText flags Markdown that is not valid UTF-8. Markdown reaches the agent as
+// text, from a skill or from AGENTS.md, so it must decode as what the scan read.
+func notText(s Subject) []Hit {
+	var hits []Hit
+	for _, p := range s.Files.Paths() {
+		if strings.HasSuffix(strings.ToLower(p), ".md") && !isText(s.Files[p]) {
+			hits = append(hits, Hit{p, 0, "Markdown file is not valid UTF-8 text"})
+		}
+	}
+	return hits
+}
+
+// lineRule matches re against each line. Only rules that stay quiet on random
+// bytes set onAssets; the others would block ordinary fonts, PDFs and images.
+func lineRule(re *regexp.Regexp, onAssets bool, msg string) func(Subject) []Hit {
+	return func(s Subject) []Hit {
+		files := s.Files
 		var hits []Hit
 		for _, p := range files.Paths() {
-			if !isText(files[p]) {
+			if !onAssets && asset(p) {
 				continue
 			}
-			for i, line := range strings.Split(string(files[p]), "\n") {
+			for i, line := range strings.Split(lineText(files[p]), "\n") {
 				if re.MatchString(line) {
 					hits = append(hits, Hit{p, i + 1, msg})
 				}
@@ -90,14 +136,15 @@ func hiddenSuspect(r rune, offset int) bool {
 	return unicode.Is(unicode.Cf, r)
 }
 
-func hiddenUnicode(_ string, files tree.Tree) []Hit {
+func hiddenUnicode(s Subject) []Hit {
+	files := s.Files
 	var hits []Hit
 	for _, p := range files.Paths() {
-		if !isText(files[p]) {
+		if asset(p) {
 			continue
 		}
 		line := 1
-		for off, r := range string(files[p]) {
+		for off, r := range lineText(files[p]) {
 			if r == '\n' {
 				line++
 			}
@@ -132,7 +179,8 @@ func ParseFrontmatter(doc []byte) (skillMeta, error) {
 	return m, nil
 }
 
-func frontmatter(skill string, files tree.Tree) []Hit {
+func frontmatter(s Subject) []Hit {
+	skill, files := s.Name, s.Files
 	doc, ok := files["SKILL.md"]
 	if !ok {
 		return []Hit{{Path: "SKILL.md", Msg: "SKILL.md is missing"}}

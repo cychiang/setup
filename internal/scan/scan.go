@@ -65,24 +65,39 @@ func LoadAllow(path string) ([]Allow, error) {
 
 // Skill runs every built-in rule and drops findings covered by a current suppression.
 func Skill(name string, files tree.Tree, allow []Allow) []Finding {
-	return run(name, files, allow, false)
+	return run(Subject{Name: name, Files: files}, allow, false)
+}
+
+// Bundle scans every skill of one bundle, each with the others as siblings, in
+// name order.
+func Bundle(skills map[string]tree.Tree, allow []Allow) []Finding {
+	names := make([]string, 0, len(skills))
+	for n := range skills {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var out []Finding
+	for _, n := range names {
+		out = append(out, run(Subject{Name: n, Files: skills[n], Siblings: skills}, allow, false)...)
+	}
+	return out
 }
 
 // Instructions runs the content rules on a bundle's instruction files. Findings
 // name the subject "<bundle>/instructions", which no skill name can match, and
 // suppressions use the same name.
 func Instructions(bundle string, files tree.Tree, allow []Allow) []Finding {
-	return run(bundle+"/instructions", files, allow, true)
+	return run(Subject{Name: bundle + "/instructions", Files: files}, allow, true)
 }
 
-func run(name string, files tree.Tree, allow []Allow, contentOnly bool) []Finding {
-	hash := files.Hash()
+func run(s Subject, allow []Allow, contentOnly bool) []Finding {
+	name, hash := s.Name, s.Files.Hash()
 	var out []Finding
 	for _, r := range Rules {
 		if contentOnly && !r.Content {
 			continue
 		}
-		for _, h := range r.Check(name, files) {
+		for _, h := range r.Check(s) {
 			if suppressed(allow, name, hash, r.ID) {
 				continue
 			}
