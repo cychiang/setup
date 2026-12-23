@@ -1,0 +1,8 @@
+name: visual-reports
+layer: type
+version: 0.1.0
+description: Turn long material into a short visual web page or a few-line summary, checked by a script and filed where the next session can find and reuse it.
+suggests: [concise-explaining, diagrams-and-charts]
+skills:
+  - local: report
+  - local: tldr
