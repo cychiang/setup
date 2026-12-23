@@ -131,9 +131,9 @@ The link lives in `setup.local.yaml`, which init adds to `.gitignore`. Dev build
 | `data-analysis` | type | `data-collection` (raw data kept unchanged, every source recorded, fetch and clean scripts), plus `explore-data`, `statistical-analysis` and `validate-data` from `anthropics/knowledge-work-plugins` (Apache-2.0). Suggests `diagrams-and-charts` and `pdf-reports`. |
 | `pstack` | type | Shape B of pstack from `backnotprop/pstack` (MIT), 29 skills: the 24 `principle-*` skills, `unslop`, `technical-writing`, `tdd`, `benchmark-checklist` and `typescript-best-practices`. These skills do not load on their own, so the AGENTS.md block names when to read each one, for example the core principles before the first edit and `unslop` before writing a doc. |
 | `tdd` | type | `test-driven-development` from `obra/superpowers` (MIT). |
-| `playwright` | type | `playwright-cli`, Microsoft's official agent skill for browser automation and Playwright tests (Apache-2.0). Matches `@playwright/cli` 0.1.25. |
+| `playwright` | type | `playwright-cli`, Microsoft's official agent skill for browser automation and Playwright tests (Apache-2.0). Matches `@playwright/cli` 0.1.27. |
 | `mobile-testing` | type | `maestro`, end-to-end tests for iOS and Android apps with the Maestro CLI, written from the Maestro docs (Apache-2.0). |
-| `godot` | domain | 16 Godot 4.7 skills from `gamedev-skills/awesome-gamedev-agent-skills` (Apache-2.0): GDScript, scenes, physics, tilemaps, 3D, UI, audio, shaders, export, headless tests, C# and multiplayer. |
+| `godot` | domain | 16 Godot 4.8 skills from `gamedev-skills/awesome-gamedev-agent-skills` (Apache-2.0): GDScript, scenes, physics, tilemaps, 3D, UI, audio, shaders, export, headless tests, C# and multiplayer. |
 | `game-design` | domain | 9 engine-neutral game design skills from the same source: game feel, level design, cameras, AI, procedural generation, saves, dialogue, game UI and input. |
 | `platformer`, `rpg`, `roguelike`, `puzzle` | type | One genre skill each from the same source. Each suggests `godot` and `game-design`. |
 
