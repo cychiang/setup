@@ -197,6 +197,7 @@ Every project gets `base`. Add the domain and type bundles the project needs, fo
 - a project where agents change code: add `delivering-changes`, so that each change gets an independent review and matching docs
 - a web app: `base,pstack,playwright` (`pstack` brings its own `tdd`; use the `tdd` bundle instead when you don't want pstack)
 - a mobile app: `base,tdd,mobile-testing`
+- a project whose scripts need passwords or tokens: add `credentials`, so that agents use them from 1Password without seeing them
 - a Godot 2D platformer: `base,godot,game-design,platformer`. Pick the genre bundle that matches the game; add more than one if it mixes genres.
 
 ### 2. Run init
