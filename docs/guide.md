@@ -317,7 +317,7 @@ setup add diagrams-and-charts
 setup remove pdf-reports
 ```
 
-`setup versions` changes nothing. It prints one row per thing it compared: the `setup` binary against the newest release, each project's bundles, and each dev-linked project's catalog checkout against its upstream branch. Run in a catalog checkout, or with `--catalog <dir>`, it also lists bundles whose `bundle.yaml` version is not released yet, upstream pins in `sources.lock` that are behind, and the tools that skills were checked against. Each row is `current`, `behind`, `unreleased` or `unknown`. A check that could not run, for example with no network, is `unknown`, and the command exits 1 unless every row is `current`.
+`setup versions` changes nothing. It prints one row per thing it compared: the `setup` binary against the newest release, each project's bundles, and each dev-linked project's catalog checkout against its upstream branch. Run in a catalog checkout, or with `--catalog <dir>`, it also lists bundles whose `bundle.yaml` version is not released yet, upstream pins in `sources.lock` where a skill folder that a bundle ships has changed upstream, and the tools that skills were checked against. Each row is `current`, `behind`, `unreleased` or `unknown`. A check that could not run, for example with no network, is `unknown`, and the command exits 1 unless every row is `current`.
 
 Before `update`, `add` or `remove` writes anything, it compares every generated file with `setup.lock`. If you edited a generated file by hand, the command stops and names the file. Choose one of these:
 
