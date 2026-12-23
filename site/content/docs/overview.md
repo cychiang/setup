@@ -76,6 +76,6 @@ Commands never prompt, so agents and CI can run them.
 
 ## Current limits
 
-This is an MVP.
+`setup` is young, and some parts are not done yet.
 Tracked forks of third-party skills, a review step for third-party changes, MCP servers and hooks in bundles, update notifications and an interactive bundle picker are not done yet.
 Archives store fixed file modes, so a script inside a skill loses its executable bit.

@@ -23,6 +23,7 @@ Run these in a project.
 | `setup link <source-catalog-dir>` | Dev mode. Builds bundles from a local catalog. `init --catalog <dir>` does the same. |
 | `setup unlink [--catalog <dir\|github:owner/repo>] [--force]` | Leaves dev mode and reinstalls released bundles. |
 
+`add`, `remove` and `update` also accept `--catalog`, `--force` and `--json`.
 `--force` overwrites hand-edited generated files.
 `--yes` is accepted for compatibility and does nothing, because commands never prompt.
 

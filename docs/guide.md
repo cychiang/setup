@@ -72,7 +72,7 @@ setup bundle add healthcare --local hipaa-basics
 You can also add a skill from a registered source. Copy its REF from `setup skills`. A REF is the source name followed by the path of the skill folder inside that repo:
 
 ```sh
-setup bundle add finance anthropic-kwp/finance/skills/financial-statements
+setup bundle add finance anthropic-kwp/finance/skills/variance-analysis
 ```
 
 To remove a skill reference:
@@ -165,7 +165,7 @@ When you are done, release the bundles and leave dev mode:
 setup unlink --catalog ~/path/to/setup/dist   # or omit --catalog to use the one in setup.yaml
 ```
 
-`unlink` removes `setup.local.yaml` and reinstalls every bundle from the released catalog, so the lock has no dev markers. It stops with an error when no released catalog is known. Hand edits are protected as usual, and `--force` overwrites them.
+`unlink` removes `setup.local.yaml` and reinstalls every bundle from the released catalog, so the lock has no dev markers. With no `--catalog` and none in `setup.yaml`, it uses `SETUP_CATALOG`, then the built-in default. Hand edits are protected as usual, and `--force` overwrites them.
 
 ### 9. Commit the catalog
 

@@ -23,19 +23,20 @@ Still, review any skill before you let an agent use it, especially third-party o
 flowchart TD
   bundle["Bundle skills and instructions"] --> structure{"Structure valid?<br/>unique names, local skills present,<br/>sources pinned"}
   structure -- "no" --> block["Blocked<br/>nothing is written"]
-  structure -- "yes" --> rules["Built-in rules on each skill"]
-  rules --> allow{"Finding listed in<br/>security-allow.yaml<br/>for this skill hash?"}
+  structure -- "yes" --> rules["Built-in rules on skills<br/>and instructions"]
+  rules --> allow{"Finding listed in<br/>security-allow.yaml<br/>for this content hash?"}
   allow -- "yes" --> dropped["Finding dropped"]
   allow -- "no" --> severity{"High severity?"}
   severity -- "yes" --> block
   severity -- "no, medium" --> warn["Printed as a warning"]
   bundle --> ext["Gitleaks and skill-scanner,<br/>if installed"]
-  ext -- "any finding" --> block
+  ext -- "blocking finding in<br/>check or release" --> block
+  ext -- "finding in a dev build" --> warn
   dropped --> pass["Release or dev install proceeds"]
   warn --> pass
 ```
 
-Structure errors and scanner findings always block, and a built-in rule finding blocks only when it is high severity and not allow-listed.
+Structure errors always block. A scanner finding blocks `bundle check` and `bundle release`, and only warns in a dev build. A built-in rule finding blocks only when it is high severity and not allow-listed.
 {.diagram-caption}
 
 **These block:**
@@ -44,7 +45,7 @@ Structure errors and scanner findings always block, and a built-in rule finding 
 - **`frontmatter`.** Invalid `SKILL.md` frontmatter.
 - **`hidden-unicode`.** Invisible or bidirectional characters, tag characters, variation selectors, or a byte order mark that is not at the start of the file.
 - **`curl-pipe-shell`, `base64-blob`, `command-preamble`.** `curl ... | sh`, a long base64 blob, or a line that starts with `` !` ``.
-- **External scanners.** Any Gitleaks or skill-scanner finding.
+- **External scanners.** Any Gitleaks finding, or a skill-scanner finding of high severity or above, in `bundle check` or `bundle release`. In a dev build it only warns.
 
 The content rules (`hidden-unicode`, `curl-pipe-shell`, `base64-blob`, `command-preamble`) also run on each bundle's instructions, because they load into AGENTS.md in every session. Those findings name `<bundle>/instructions`.
 

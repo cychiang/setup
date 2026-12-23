@@ -28,7 +28,7 @@ A bundle covers one concern, such as finance knowledge or producing PDF reports.
 
 ## Install
 
-Pick one. All three give you the same binary, and `setup --version` prints its version, commit and build date.
+Pick one. `setup --version` prints the version, commit and build date.
 
 ```sh
 go install github.com/cychiang/setup/cmd/setup@latest    # needs Go 1.27 or later
@@ -53,7 +53,7 @@ The binary has no runtime dependencies.
 
 ## Develop
 
-`make help` lists the targets. Only Go, git, tar and a POSIX shell are required.
+`make help` lists the targets. You need Go, git, tar and a POSIX shell. `make e2e` and `make docs-check` also need Python 3, and `make site` needs npm.
 
 | Command | What it does |
 |---|---|
@@ -61,13 +61,14 @@ The binary has no runtime dependencies.
 | `make run ARGS="check --json"` | Builds and runs `bin/setup` with those arguments. |
 | `make test` | Runs the unit and in-process end-to-end tests. |
 | `make lint` | Checks gofmt, runs `go vet` and staticcheck. |
+| `make docs-check` | Checks the documented commands, flags, bundles and links against the code. |
 | `make vuln` | Runs govulncheck. |
 | `make e2e` | Replays the whole workflow against the real catalog in `bundles/`: sync, check, release, init, drift, update. Needs network access to GitHub. |
 | `make dist VERSION=v0.1.0` | Cross-compiles release archives and `checksums.txt` into `dist/`. |
 | `make release VERSION=v0.1.0` | Runs the tests, builds `dist/`, and publishes a GitHub release with `gh`. |
 | `make clean` | Removes `bin/` and `dist/`. |
 
-CI runs `lint`, `test` (Linux and macOS), `vuln` and `e2e` on every pull request. Pushing a tag such as `v0.1.0` runs the tests and publishes the release archives, and `make release VERSION=v0.1.0` does the same from your machine. Bundle releases use tags like `finance/v0.1.0` and do not trigger a tool release.
+CI runs `lint`, `docs-check`, `test` (Linux and macOS), `vuln` and `e2e` on every pull request. Pushing a tag such as `v0.1.0` runs the tests and publishes the release archives, and `make release VERSION=v0.1.0` does the same from your machine. Bundle releases use tags like `finance/v0.1.0` and do not trigger a tool release.
 
 ## Quick start
 
@@ -93,7 +94,7 @@ To see which third-party skills you can add, and which bundles exist:
 setup skills --source anthropic-kwp --query finance   # REF, NAME, USED BY, DESCRIPTION
 setup skills --markdown > skills.md                   # full catalog as a Markdown table
 setup bundle list                                     # bundles by layer, with their skills
-setup bundle add finance <REF>                        # paste a REF from the list
+setup bundle add <bundle> <REF>                       # paste a REF from the list
 setup list                                            # bundles in the project's catalog, and which are installed
 setup list --json                                     # the same as data, for agents
 ```
@@ -141,7 +142,8 @@ cmd/setup/   main package of the setup binary
 internal/    the Go packages behind it
 bundles/     the catalog: sources.yaml, sources.lock, security-allow.yaml, one folder per bundle
 docs/        design.md (decisions and formats), guide.md (step-by-step usage)
-scripts/     e2e.sh (full workflow check) and release.sh (reproducible release archives)
+site/        the website, built with Hugo
+scripts/     release, end-to-end and docs checks
 install.sh   installer for release archives
 Makefile     build, test, lint, e2e and dist targets
 go.mod       Go module github.com/cychiang/setup
@@ -149,7 +151,7 @@ go.mod       Go module github.com/cychiang/setup
 
 ## Status
 
-This is an MVP. The following are not done yet:
+The following are not done yet:
 
 - tracked forks of third-party skills
 - a review step for third-party changes
@@ -160,7 +162,6 @@ This is an MVP. The following are not done yet:
 Known gaps:
 
 - The external scanners (Gitleaks, skill-scanner) are optional. They have not been run as part of a release yet.
-- GitHub release catalogs (`--catalog github:owner/repo`) have been tested only against a local server.
 - Archives store fixed file modes, so a script inside a skill loses its executable bit.
 
 See [docs/design.md](docs/design.md) for the full design and the roadmap.

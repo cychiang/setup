@@ -8,7 +8,7 @@ STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 .DEFAULT_GOAL := help
-.PHONY: help build run test lint vuln e2e dist release install clean site site-serve site-data
+.PHONY: help build run test lint vuln e2e docs-check dist release install clean site site-serve site-data
 
 help: ## list targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -26,6 +26,9 @@ lint: ## gofmt check, go vet, staticcheck
 	@out="$$(gofmt -l .)"; if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 	go vet ./...
 	go run $(STATICCHECK) ./...
+
+docs-check: build ## check documented commands, flags, bundles and links
+	python3 scripts/check-docs.py bin/setup
 
 vuln: ## scan dependencies and stdlib usage with govulncheck
 	go run $(GOVULNCHECK) ./...
