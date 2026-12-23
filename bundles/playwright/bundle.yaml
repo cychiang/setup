@@ -8,6 +8,6 @@ skills:
       path: skills/playwright-cli
 tools:
   - name: playwright-cli
-    checked: 0.1.25
+    checked: 0.1.27
     version: [--version]
     latest: npm:@playwright/cli
