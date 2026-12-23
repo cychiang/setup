@@ -23,8 +23,8 @@ Still, review any skill before you let an agent use it, especially third-party o
 flowchart TD
   bundle["Bundle skills and instructions"] --> structure{"Structure valid?<br/>unique names, local skills present,<br/>sources pinned"}
   structure -- "no" --> block["Blocked<br/>nothing is written"]
-  structure -- "yes" --> rules["Built-in rules on each skill"]
-  rules --> allow{"Finding listed in<br/>security-allow.yaml<br/>for this skill hash?"}
+  structure -- "yes" --> rules["Built-in rules on skills<br/>and instructions"]
+  rules --> allow{"Finding listed in<br/>security-allow.yaml<br/>for this content hash?"}
   allow -- "yes" --> dropped["Finding dropped"]
   allow -- "no" --> severity{"High severity?"}
   severity -- "yes" --> block
