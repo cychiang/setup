@@ -194,6 +194,10 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 				return rep, nil, err
 			}
 		}
+		rep.Findings = append(rep.Findings, scan.Instructions(bd.Name, c.Instructions, allow)...)
+		if err := stageSkill(stage, "_instructions/"+bd.Name, c.Instructions); err != nil {
+			return rep, nil, err
+		}
 		for _, s := range bd.Suggests {
 			if _, ok := b.Catalog.Bundle(s); !ok {
 				rep.Warnings = append(rep.Warnings, fmt.Sprintf("bundle %s suggests unknown bundle %q", bd.Name, s))
