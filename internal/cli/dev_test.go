@@ -275,7 +275,7 @@ func TestCatalogTotalNoLongerWarnsButAProjectOver60Does(t *testing.T) {
 		t.Fatalf("the size warning for beta must not show when checking alpha:\n%s", out)
 	}
 	jsonProj := t.TempDir()
-	if code, out, errs := run(t, jsonProj, "init", "--bundles", "beta", "--catalog", e.cat, "--yes", "--json"); code != 0 || !strings.Contains(out, "16 lines, over the 15 line limit") {
+	if code, out, errs := run(t, jsonProj, "init", "--bundles", "beta", "--catalog", e.cat, "--yes", "--json"); code != 0 || !strings.Contains(out, "16 lines, over the 15 line limit") || !strings.Contains(out, "not inside a git work tree") {
 		t.Fatalf("--json must carry the warnings printed during a dev install: exit %d\nstdout: %s\nstderr: %s", code, out, errs)
 	}
 	write(t, e.work, "bundles/beta/instructions/rules.md", lines(15))

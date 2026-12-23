@@ -44,7 +44,7 @@ Structure errors always block. A scanner finding blocks `bundle check` and `bund
 - **Structure.** A duplicate skill name, a missing local skill, or an unpinned source.
 - **`frontmatter`.** Invalid `SKILL.md` frontmatter.
 - **`hidden-unicode`.** Invisible or bidirectional characters, tag characters, variation selectors, or a byte order mark that is not at the start of the file.
-- **`curl-pipe-shell`, `base64-blob`, `command-preamble`.** `curl ... | sh`, a long base64 blob, or a line that starts with `` !` ``. An invalid or NUL byte does not hide the rest of a file from these checks.
+- **`curl-pipe-shell`, `base64-blob`, `command-preamble`.** `curl ... | sh`, a long base64 blob, or a line that starts with `` !` ``. An invalid or NUL byte does not hide the rest of a file from these checks. Fonts, PDFs and images are checked only for `curl ... | sh`, so ordinary assets don't block.
 - **`not-text`.** A Markdown file that is not valid UTF-8.
 - **External scanners.** Any Gitleaks finding, or a skill-scanner finding of high severity or above, in `bundle check` or `bundle release`. In a dev build it only warns.
 
@@ -52,7 +52,7 @@ The content rules (`hidden-unicode`, `not-text`, `curl-pipe-shell`, `base64-blob
 
 **These warn and never block:**
 
-- **`skill-link`.** A relative Markdown link that leaves the skill folder or points at a missing file. A link into another skill of the same bundle is fine.
+- **`skill-link`.** A relative Markdown link that leaves the skill folder, points at a missing file, or encodes a path separator such as `%2F`. A link into another skill of the same bundle is fine.
 - **`instructions-size`.** One bundle's instructions pass 15 lines. Separately, init, add, remove and update warn when a project's bundles together add more than 60 lines to AGENTS.md.
 If Gitleaks or skill-scanner is on your `PATH`, `bundle check` runs it.
 When one is missing, `check` warns, and `release` fails unless you pass `--allow-missing-scanners`.

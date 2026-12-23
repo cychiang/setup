@@ -174,6 +174,9 @@ func install(env Env, cfg project.Config, r resolved, f *initFlags, opt project.
 	if err := project.SaveConfig(env.Dir, cfg); err != nil {
 		return err
 	}
+	if !project.InGitWorkTree(env.Dir) {
+		opt.Warn("this directory is not inside a git work tree. The generated files are meant to be committed; run `git init` first.")
+	}
 	if r.link != "" {
 		if err := project.LinkDev(env.Dir, r.link); err != nil {
 			return err
@@ -211,13 +214,7 @@ func initCmd(args []string, env Env) error {
 	if f.bundles != "" || len(cfg.Bundles) == 0 {
 		cfg.Bundles = project.WithBase(splitList(f.bundles))
 	}
-	if err := installFrom(env, cfg, f.catalog, f, project.Options{}); err != nil {
-		return err
-	}
-	if !project.InGitWorkTree(env.Dir) {
-		fmt.Fprintln(env.Err, "warning: this directory is not inside a git work tree. The generated files are meant to be committed; run `git init` first.")
-	}
-	return nil
+	return installFrom(env, cfg, f.catalog, f, project.Options{})
 }
 
 func requireConfig(env Env) (project.Config, error) {

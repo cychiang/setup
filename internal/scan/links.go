@@ -66,15 +66,17 @@ func brokenLink(s Subject, from, target string) string {
 	if target == "" || strings.HasPrefix(target, "/") || urlScheme.MatchString(target) {
 		return ""
 	}
-	// An encoded separator is not a separator to a Markdown renderer.
-	lower := strings.ToLower(target)
-	encodedSep := strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c")
+	// An encoded separator is not a separator to a Markdown renderer, so the link
+	// names a file whose name holds a slash, which no skill can contain.
+	if lower := strings.ToLower(target); strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") {
+		return "link " + target + " encodes a path separator, so it points at nothing once rendered"
+	}
 	raw := target
 	if dec, err := url.PathUnescape(target); err == nil {
 		target = dec
 	}
 	resolved := path.Join(path.Dir(from), target)
-	if self := "../" + s.Name; !encodedSep && (resolved == self || strings.HasPrefix(resolved, self+"/")) {
+	if self := "../" + s.Name; resolved == self || strings.HasPrefix(resolved, self+"/") {
 		resolved = strings.TrimPrefix(strings.TrimPrefix(resolved, self), "/")
 		if resolved == "" {
 			resolved = "."
@@ -82,7 +84,7 @@ func brokenLink(s Subject, from, target string) string {
 	}
 	target = raw
 	switch {
-	case !encodedSep && strings.HasPrefix(resolved, "../") && inSibling(s, strings.TrimPrefix(resolved, "../")):
+	case strings.HasPrefix(resolved, "../") && inSibling(s, strings.TrimPrefix(resolved, "../")):
 		return ""
 	case resolved == ".." || strings.HasPrefix(resolved, "../"):
 		return "link " + target + " leaves the skill folder, so it breaks once the skill is installed"

@@ -4,6 +4,7 @@ package scan
 import (
 	"bytes"
 	"fmt"
+	"path"
 	"regexp"
 	"strings"
 	"unicode"
@@ -54,9 +55,9 @@ var Rules = []Rule{
 	{ID: "hidden-unicode", Severity: High, Content: true, Check: hiddenUnicode},
 	{ID: "not-text", Severity: High, Content: true, Check: notText},
 	{ID: "frontmatter", Severity: High, Check: frontmatter},
-	{ID: "curl-pipe-shell", Severity: High, Content: true, Check: lineRule(curlPipe, "downloads and pipes a script into a shell")},
-	{ID: "base64-blob", Severity: High, Content: true, Check: lineRule(base64Blob, "long base64 blob")},
-	{ID: "command-preamble", Severity: High, Content: true, Check: lineRule(preamble, "line starts with a !` command preamble")},
+	{ID: "curl-pipe-shell", Severity: High, Content: true, Check: lineRule(curlPipe, true, "downloads and pipes a script into a shell")},
+	{ID: "base64-blob", Severity: High, Content: true, Check: lineRule(base64Blob, false, "long base64 blob")},
+	{ID: "command-preamble", Severity: High, Content: true, Check: lineRule(preamble, false, "line starts with a !` command preamble")},
 	{ID: "skill-link", Severity: Medium, Check: skillLinks},
 }
 
@@ -68,9 +69,20 @@ var (
 
 func isText(b []byte) bool { return utf8.Valid(b) && !bytes.Contains(b, []byte{0}) }
 
-// lineText returns a file's text for the line rules, which read every file. A
-// stray invalid byte or NUL must not hide the rest of a file, and shells drop NUL
-// bytes and run the rest, so NULs are deleted and invalid sequences become U+FFFD.
+// scriptExt lists extensions of files an agent may run, whatever bytes they hold.
+var scriptExt = map[string]bool{".sh": true, ".bash": true, ".zsh": true, ".py": true, ".js": true, ".mjs": true,
+	".cjs": true, ".ts": true, ".rb": true, ".pl": true, ".ps1": true, ".gd": true}
+
+// binary reports a file the rules treat as an asset: it holds a NUL byte, and it
+// is not a script by extension or by a #! first line. Shells drop NUL bytes and
+// run the rest, so a script stays a script whatever it holds.
+func binary(p string, b []byte) bool {
+	return bytes.Contains(b, []byte{0}) && !bytes.HasPrefix(b, []byte("#!")) && !scriptExt[strings.ToLower(path.Ext(p))]
+}
+
+// lineText returns a file's text for the line rules. A stray invalid byte or NUL
+// must not hide the rest of a file, so NULs are deleted, as shells do, and
+// invalid sequences become U+FFFD.
 func lineText(b []byte) string {
 	return strings.ToValidUTF8(strings.ReplaceAll(string(b), "\x00", ""), "\uFFFD")
 }
@@ -87,11 +99,16 @@ func notText(s Subject) []Hit {
 	return hits
 }
 
-func lineRule(re *regexp.Regexp, msg string) func(Subject) []Hit {
+// lineRule matches re against each line. Only rules that stay quiet on random
+// bytes set onBinary; the others would block ordinary fonts, PDFs and images.
+func lineRule(re *regexp.Regexp, onBinary bool, msg string) func(Subject) []Hit {
 	return func(s Subject) []Hit {
 		files := s.Files
 		var hits []Hit
 		for _, p := range files.Paths() {
+			if !onBinary && binary(p, files[p]) {
+				continue
+			}
 			for i, line := range strings.Split(lineText(files[p]), "\n") {
 				if re.MatchString(line) {
 					hits = append(hits, Hit{p, i + 1, msg})
@@ -120,9 +137,8 @@ func hiddenUnicode(s Subject) []Hit {
 	files := s.Files
 	var hits []Hit
 	for _, p := range files.Paths() {
-		// Random bytes in a binary file decode as format characters, so files with
-		// a NUL byte are skipped here; the line rules still read them.
-		if bytes.Contains(files[p], []byte{0}) {
+		// Random bytes in a binary file decode as format characters.
+		if binary(p, files[p]) {
 			continue
 		}
 		line := 1
