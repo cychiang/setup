@@ -1,0 +1,127 @@
+package skillscripts
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func gitIn(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// gateEnv is a committed project with two expected flows and build/ ignored.
+func gateEnv(t *testing.T) *env {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	e := newEnv(t)
+	write(t, filepath.Join(e.proj, ".maestro", "expected-flows.txt"), "sign in\ncheckout\n", 0o644)
+	write(t, filepath.Join(e.proj, ".gitignore"), "build/\n", 0o644)
+	write(t, filepath.Join(e.proj, "app.txt"), "v1", 0o644)
+	gitIn(t, e.proj, "init", "-q")
+	gitIn(t, e.proj, "add", "-A")
+	gitIn(t, e.proj, "commit", "-q", "-m", "v1")
+	return e
+}
+
+func (e *env) verify(platforms ...string) (int, string) {
+	e.t.Helper()
+	script, err := filepath.Abs("../../bundles/mobile-testing/skills/maestro/scripts/verify-pass.sh")
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	cmd := exec.Command("sh", append([]string{script}, platforms...)...)
+	cmd.Dir = e.proj
+	out, _ := cmd.CombinedOutput()
+	return cmd.ProcessState.ExitCode(), string(out)
+}
+
+func TestAFullRunRecordsTheCommitAndVerifyAcceptsIt(t *testing.T) {
+	e := gateEnv(t)
+	head := gitIn(t, e.proj, "rev-parse", "HEAD")
+
+	code, output, _ := e.run(nil, "--platform=ios")
+	if code != 0 || !strings.Contains(output, "recorded in build/maestro/passed-ios.txt") {
+		t.Fatalf("exit %d\n%s", code, output)
+	}
+	rec, _ := os.ReadFile(filepath.Join(e.proj, "build", "maestro", "passed-ios.txt"))
+	if want := "commit " + head + "\nplatform ios\nflow sign in\nflow checkout\n"; string(rec) != want {
+		t.Fatalf("record:\n%s\nwant:\n%s", rec, want)
+	}
+	if code, output := e.verify("ios"); code != 0 || !strings.HasPrefix(output, "PASS:") {
+		t.Fatalf("verify ios: exit %d\n%s", code, output)
+	}
+	if code, output := e.verify("ios", "android"); code != 1 || !strings.Contains(output, "android: no recorded pass") {
+		t.Fatalf("a platform without a record must fail: exit %d\n%s", code, output)
+	}
+	if code, output, _ := e.run(nil, "-p", "android"); code != 0 || !strings.Contains(output, "recorded") {
+		t.Fatalf("-p android: exit %d\n%s", code, output)
+	}
+	if code, output := e.verify("ios", "android"); code != 0 {
+		t.Fatalf("both platforms recorded: exit %d\n%s", code, output)
+	}
+}
+
+func TestVerifyRefusesAnotherCommitOrUncommittedSource(t *testing.T) {
+	e := gateEnv(t)
+	if code, output, _ := e.run(nil, "--platform=ios"); code != 0 {
+		t.Fatalf("exit %d\n%s", code, output)
+	}
+
+	write(t, filepath.Join(e.proj, "app.txt"), "v2", 0o644)
+	if code, output := e.verify("ios"); code != 1 || !strings.Contains(output, "uncommitted changes") {
+		t.Errorf("uncommitted source must fail: exit %d\n%s", code, output)
+	}
+	write(t, filepath.Join(e.proj, "new.txt"), "x", 0o644)
+	gitIn(t, e.proj, "add", "-A")
+	gitIn(t, e.proj, "commit", "-q", "-m", "v2")
+	if code, output := e.verify("ios"); code != 1 || !strings.Contains(output, "but HEAD is") {
+		t.Errorf("another commit must fail: exit %d\n%s", code, output)
+	}
+
+	write(t, filepath.Join(e.proj, "app.txt"), "v3", 0o644)
+	if code, output, _ := e.run(nil, "--platform=ios"); code != 0 || !strings.Contains(output, "not recorded: the checkout has uncommitted changes") {
+		t.Errorf("a run on uncommitted source passes but must not be recorded: exit %d\n%s", code, output)
+	}
+	if _, err := os.Stat(filepath.Join(e.proj, "build", "maestro", "passed-ios.txt")); !os.IsNotExist(err) {
+		t.Errorf("the old record must be gone after a full run that recorded nothing: %v", err)
+	}
+}
+
+func TestVerifyRefusesMissingFlowsAndFailedRuns(t *testing.T) {
+	e := gateEnv(t)
+	record := filepath.Join(e.proj, "build", "maestro", "passed-ios.txt")
+	if code, output, _ := e.run(nil, "--platform=ios"); code != 0 {
+		t.Fatalf("exit %d\n%s", code, output)
+	}
+	rec, _ := os.ReadFile(record)
+	write(t, record, strings.Replace(string(rec), "flow checkout\n", "", 1), 0o644)
+	if code, output := e.verify("ios"); code != 1 || !strings.Contains(output, "'checkout' did not pass") {
+		t.Errorf("a missing flow must fail: exit %d\n%s", code, output)
+	}
+
+	if code, output, _ := e.run([]string{"STUB_EXIT=1"}, "--platform=ios"); code != 1 {
+		t.Fatalf("a failed run must fail: exit %d\n%s", code, output)
+	}
+	if code, output := e.verify("ios"); code != 1 || !strings.Contains(output, "no recorded pass") {
+		t.Errorf("a failed full run must remove the earlier record: exit %d\n%s", code, output)
+	}
+
+	if code, output, _ := e.run(nil, "--platform=ios", ".maestro/login.yaml"); code != 0 || strings.Contains(output, "recorded in") {
+		t.Errorf("a partial run must not record a pass: exit %d\n%s", code, output)
+	}
+	if code, output, _ := e.run(nil); code != 0 || !strings.Contains(output, "not recorded: pass --platform") {
+		t.Errorf("a run without a platform must say it recorded nothing: exit %d\n%s", code, output)
+	}
+}

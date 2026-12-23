@@ -11,6 +11,9 @@
 #                          replaces only report.xml and artifacts/ in it.
 #        MAESTRO_EXPECTED  expected flow names, one per line, default
 #                          .maestro/expected-flows.txt; '#' lines are comments
+# Record: a full run with --platform, from a git checkout with no uncommitted
+#         changes, writes $MAESTRO_OUT/passed-<platform>.txt with the commit and
+#         the flows that passed. verify-pass.sh checks it before a release.
 set -u
 
 default=.maestro/
@@ -30,12 +33,17 @@ fail() {
 paths=0
 full=yes
 skip=no
+platform=""
+prev=""
 for a in "$@"; do
 	if [ "$skip" = yes ]; then
 		skip=no
+		[ "$prev" = --platform ] || [ "$prev" = -p ] && platform=$a
 		continue
 	fi
+	prev=$a
 	case $a in
+	--platform=*) platform=${a#--platform=} ;;
 	--include-tags | --exclude-tags) full=no skip=yes ;;
 	--include-tags=* | --exclude-tags=*) full=no ;;
 	-e | --env | -p | --platform | --device | --udid | --config | --shard-split | --shard-all | \
@@ -51,8 +59,12 @@ done
 
 command -v maestro >/dev/null 2>&1 || fail "maestro is not installed"
 
+record=""
+[ -n "$platform" ] && record="$out/passed-$platform.txt"
+
 mkdir -p "$out"
 rm -rf "$report" "$artifacts"
+[ "$full" = yes ] && [ -n "$record" ] && rm -f "$record"
 MAESTRO_CLI_NO_ANALYTICS=true MAESTRO_DISABLE_UPDATE_CHECK=true \
 	maestro test --format junit --output "$report" \
 	--debug-output "$artifacts" --flatten-debug-output "$@"
@@ -78,7 +90,21 @@ fi
 failed=$(grep -o '<failure' "$report" | wc -l | tr -d ' ')
 [ "$status" -eq 0 ] || fail "$failed of $ran flows failed (maestro exit $status)"
 if [ "$full" = yes ]; then
-	echo "PASS: $ran flows ran and passed"
+	if [ -z "$record" ]; then
+		note="not recorded: pass --platform=ios or --platform=android to record it"
+	elif ! commit=$(git rev-parse HEAD 2>/dev/null); then
+		note="not recorded: not a git checkout"
+	elif [ -n "$(git status --porcelain -- . ":(exclude)$out" 2>/dev/null)" ]; then
+		note="not recorded: the checkout has uncommitted changes"
+	else
+		{
+			echo "commit $commit"
+			echo "platform $platform"
+			grep -o '<testcase [^>]*' "$report" | sed -n 's/.* name="\([^"]*\)".*/flow \1/p'
+		} >"$record"
+		note="recorded in $record"
+	fi
+	echo "PASS: $ran flows ran and passed ($note)"
 else
 	echo "PASS (PARTIAL): $ran flows ran and passed. This was not a full run and is not proof that the suite passes; run with no flow arguments for that."
 fi

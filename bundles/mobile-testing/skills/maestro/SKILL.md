@@ -71,6 +71,7 @@ tags:
 - Start each flow with `launchApp` and `clearState: true`, so each run starts clean and flows do not depend on each other.
 - Tap by `id` before text. Text breaks on copy changes and translations.
 - End each user action with an assertion. `assertVisible` and `assertNotVisible` retry for up to 7 seconds.
+- Assert content that shows only when the screen works, such as a loaded list item or a computed total. Do not assert the button or tab that opened the screen. It is still visible when the screen fails to load.
 - Use `scrollUntilVisible` to reach items below the fold. Plain `scroll` is one swipe up.
 - Move shared steps such as sign-in into a subflow and call it with `runFlow`. Pass inputs through `env`:
 
@@ -128,9 +129,24 @@ scripts/e2e.sh --device=<id> .maestro/login.yaml # partial run while you work
 - It runs `maestro test` with a JUnit report at `build/maestro/report.xml` and artifacts in `build/maestro/artifacts/`. Set `MAESTRO_OUT` to change the folder. Each run replaces only those two. Other files in the folder are kept.
 - It ends with one `PASS:` or `FAIL:` line and a matching exit code.
 - It fails when no report was written, the report lists no flows, a flow was skipped, or a flow failed.
+- A full run with `--platform` records which commit passed. See "Gate a release on the commit that passed".
 - List every flow that must run in `.maestro/expected-flows.txt`, one flow `name:` per line. On a full run, a listed flow that did not run fails the command by name. Without the file, the command still fails when no flows ran.
 - Options alone, such as `--device`, still give a full run of `.maestro/`. Naming flow files or filtering by tag gives a partial run: the expected list is not checked, and the result line says `PASS (PARTIAL)`. Only a full run is proof that the suite passes.
 - Boot the device first, and shut it down afterwards if you started it.
+
+## Gate a release on the commit that passed
+
+A release must ship the commit the flows passed on, on every platform.
+
+- Build and install the app from the same clean checkout right before the run. Keep build outputs in `.gitignore`.
+- A full run of `run-local.sh` with `--platform=ios` or `--platform=android`, from a checkout with no uncommitted changes, writes `build/maestro/passed-<platform>.txt`. The file holds the commit and the flows that passed. A run with uncommitted changes passes but records nothing, and says so.
+- Copy [scripts/verify-pass.sh](scripts/verify-pass.sh) into the project. `verify-pass.sh ios android` fails in these cases:
+  - a platform has no record;
+  - a platform passed on another commit;
+  - the checkout has uncommitted changes;
+  - a flow in `.maestro/expected-flows.txt` is not in the record.
+- The project's release command runs `verify-pass.sh` and checks that CI is green for the same commit, for example with `gh run list --commit "$(git rev-parse HEAD)" --json conclusion`. It stops when either check fails.
+- The release command never uploads a build or pushes a tag without the user's confirmation. It shows what it will do first.
 
 ## Debugging a failed run
 

@@ -1,10 +1,11 @@
 name: mobile-testing
 layer: type
-version: 0.2.0
-description: "End-to-end tests for iOS and Android apps with the Maestro CLI. Flows, stable selectors, running on devices and in CI, and debugging failures."
+version: 0.3.0
+description: "End-to-end tests for iOS and Android apps with the Maestro CLI, a release gate on the commit that passed, and App Store screenshots and previews that come out the same every run and are checked before upload."
 suggests: [tdd]
 skills:
   - local: maestro
+  - local: app-store-media
 tools:
   - name: maestro
     checked: 2.14.0
