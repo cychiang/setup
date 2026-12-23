@@ -72,16 +72,28 @@ func TestSetupVersionStates(t *testing.T) {
 
 func TestCatalogStates(t *testing.T) {
 	c := checker(t, map[string]string{
-		"git ls-remote https://x/fresh HEAD": "aaaa\tHEAD\n",
-		"git ls-remote https://x/moved HEAD": "cccc\tHEAD\n",
-		"maestro --version":                  "2.14.0\n",
-		"godot --headless --version":         "4.8.stable.official.6b1d9928d\n",
-		"acme-cli --version":                 "banner\n0.1.18\n",
+		"git ls-remote https://x/fresh HEAD":                                       "aaaa\tHEAD\n",
+		"git ls-remote https://x/moved HEAD":                                       "cccc\tHEAD\n",
+		"git ls-remote https://x/quiet HEAD":                                       "ffff\tHEAD\n",
+		"git ls-remote https://x/broken HEAD":                                      "9999\tHEAD\n",
+		"git ls-remote https://x/unused HEAD":                                      "7777\tHEAD\n",
+		"git init --quiet --bare":                                                  "",
+		"git fetch --quiet --depth=1 --filter=blob:none https://x/moved bbbb cccc": "",
+		"git ls-tree -d bbbb -- skills/a skills/gone":                              "040000 tree t1\tskills/a\n040000 tree t2\tskills/gone\n",
+		"git ls-tree -d cccc -- skills/a skills/gone":                              "040000 tree t1\tskills/a\n", // skills/gone removed upstream
+		"git fetch --quiet --depth=1 --filter=blob:none https://x/quiet eeee ffff": "",
+		"git ls-tree -d eeee -- skills/b":                                          "040000 tree t3\tskills/b\n",
+		"git ls-tree -d ffff -- skills/b":                                          "040000 tree t3\tskills/b\n",
+		// https://x/broken: the fetch fails, so the comparison cannot run
+		"maestro --version":          "2.14.0\n",
+		"godot --headless --version": "4.8.stable.official.6b1d9928d\n",
+		"acme-cli --version":         "banner\n0.1.18\n",
 	})
 	v := func(s string) semver.Version { x, _ := semver.Parse(s); return x }
 	cat := &catalog.Catalog{
-		Sources: map[string]string{"fresh": "https://x/fresh", "moved": "https://x/moved", "gone": "https://x/gone", "unpinned": "https://x/fresh"},
-		Pins:    map[string]string{"fresh": "aaaa", "moved": "bbbb", "gone": "dddd"},
+		Sources: map[string]string{"fresh": "https://x/fresh", "moved": "https://x/moved", "gone": "https://x/gone", "unpinned": "https://x/fresh",
+			"quiet": "https://x/quiet", "broken": "https://x/broken", "unused": "https://x/unused"},
+		Pins: map[string]string{"fresh": "aaaa", "moved": "bbbb", "gone": "dddd", "quiet": "eeee", "broken": "8888", "unused": "6666"},
 		Bundles: []catalog.Bundle{
 			{Name: "base", Version: v("0.2.0"), Tools: []catalog.Tool{
 				{Name: "maestro", Checked: "2.14.0", Version: []string{"--version"}, Latest: "github:acme/maestro"},
@@ -90,7 +102,13 @@ func TestCatalogStates(t *testing.T) {
 				{Name: "missing", Checked: "1.0", Version: []string{"--version"}, Latest: "github:acme/maestro"},
 				{Name: "maestro", Checked: "2.14.0", Version: []string{"--version"}, Latest: "github:acme/none"},
 			}},
-			{Name: "finance", Version: v("0.1.2")},
+			{Name: "finance", Version: v("0.1.2"), Skills: []catalog.SkillRef{
+				catalog.Remote{Source: "moved", Path: "skills/a"},
+				catalog.Remote{Source: "moved", Path: "skills/gone"},
+				catalog.Remote{Source: "quiet", Path: "skills/b"},
+				catalog.Remote{Source: "broken", Path: "skills/c"},
+				catalog.Local{Name: "own"},
+			}},
 			{Name: "fresh-bundle", Version: v("0.1.0")},
 		},
 	}
@@ -103,7 +121,10 @@ func TestCatalogStates(t *testing.T) {
 		"release finance 0.1.2": Current,
 		"release fresh-bundle ": Unreleased,
 		"source fresh aaaa":     Current,
-		"source moved cccc":     Behind,
+		"source moved cccc":     Behind,  // a shipped skill was removed upstream
+		"source quiet ffff":     Current, // HEAD moved, shipped skills identical
+		"source broken 9999":    Unknown, // the comparison could not run
+		"source unused 7777":    Current, // no bundle ships from it
 		"source gone ":          Unknown,
 		"source unpinned ":      Unknown,
 		"tool maestro 2.14.0":   Current,

@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -373,28 +374,131 @@ func (c *Checker) sources(cat *catalog.Catalog) []Row {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	shipped := shippedPaths(cat)
 	var rows []Row
 	for _, n := range names {
-		r := Row{Kind: KindSource, Name: n, Current: short(cat.Pins[n])}
-		if cat.Pins[n] == "" {
-			rows = append(rows, unknown(r, "not pinned in sources.lock; run setup source sync %s", n))
-			continue
-		}
-		out, err := c.run("", "git", "ls-remote", cat.Sources[n], "HEAD")
-		if err != nil || strings.TrimSpace(out) == "" {
-			rows = append(rows, unknown(r, "reading %s: %v", cat.Sources[n], err))
-			continue
-		}
-		tip := strings.Fields(out)[0]
-		r.Latest = short(tip)
-		r.State = Current
-		if tip != cat.Pins[n] {
-			r.State = Behind
-			r.Note = "upstream HEAD moved; review the changes, then run setup source sync " + n
-		}
-		rows = append(rows, r)
+		rows = append(rows, c.source(n, cat.Sources[n], cat.Pins[n], shipped[n]))
 	}
 	return rows
+}
+
+// shippedPaths lists, per source, the skill folders that bundles take from it.
+func shippedPaths(cat *catalog.Catalog) map[string][]string {
+	seen := map[string]map[string]bool{}
+	for _, b := range cat.Bundles {
+		for _, ref := range b.Skills {
+			if r, ok := ref.(catalog.Remote); ok {
+				if seen[r.Source] == nil {
+					seen[r.Source] = map[string]bool{}
+				}
+				seen[r.Source][r.Path] = true
+			}
+		}
+	}
+	out := map[string][]string{}
+	for src, paths := range seen {
+		for p := range paths {
+			out[src] = append(out[src], p)
+		}
+		sort.Strings(out[src])
+	}
+	return out
+}
+
+// source is behind only when a skill folder that a bundle ships differs
+// between the pin and upstream HEAD. Upstream changes elsewhere don't count.
+func (c *Checker) source(name, url, pin string, paths []string) Row {
+	r := Row{Kind: KindSource, Name: name, Current: short(pin)}
+	if pin == "" {
+		return unknown(r, "not pinned in sources.lock; run setup source sync %s", name)
+	}
+	out, err := c.run("", "git", "ls-remote", url, "HEAD")
+	if err != nil || strings.TrimSpace(out) == "" {
+		return unknown(r, "reading %s: %v", url, err)
+	}
+	tip := strings.Fields(out)[0]
+	r.Latest = short(tip)
+	if tip == pin {
+		r.State = Current
+		return r
+	}
+	if len(paths) == 0 {
+		r.State = Current
+		r.Note = "upstream HEAD moved; no bundle ships a skill from it"
+		return r
+	}
+	old, now, err := c.trees(url, pin, tip, paths)
+	if err != nil {
+		return unknown(r, "upstream HEAD moved; comparing the shipped skills: %v", err)
+	}
+	var changed []string
+	for _, p := range paths {
+		if old[p] == "" {
+			return unknown(r, "upstream HEAD moved; %s is not in the pinned commit", p)
+		}
+		if old[p] != now[p] {
+			changed = append(changed, path.Base(p))
+		}
+	}
+	if len(changed) == 0 {
+		r.State = Current
+		r.Note = fmt.Sprintf("upstream HEAD moved; the %s shipped from it did not change", skills(len(paths)))
+		return r
+	}
+	r.State = Behind
+	list := strings.Join(changed, ", ")
+	if len(changed) > 3 {
+		list = strings.Join(changed[:3], ", ") + fmt.Sprintf(" and %d more", len(changed)-3)
+	}
+	r.Note = fmt.Sprintf("%d of the %s shipped from it changed (%s); review the changes, then run setup source sync %s", len(changed), skills(len(paths)), list, name)
+	return r
+}
+
+func skills(n int) string {
+	if n == 1 {
+		return "1 skill"
+	}
+	return fmt.Sprintf("%d skills", n)
+}
+
+// trees fetches only the trees of two commits into a temporary repository
+// and returns the tree id of each path in each. Equal ids mean equal files.
+func (c *Checker) trees(url, pin, tip string, paths []string) (old, now map[string]string, err error) {
+	dir, err := os.MkdirTemp("", "setup-versions-")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer os.RemoveAll(dir)
+	if _, err := c.run(dir, "git", "init", "--quiet", "--bare"); err != nil {
+		return nil, nil, err
+	}
+	if _, err := c.run(dir, "git", "fetch", "--quiet", "--depth=1", "--filter=blob:none", url, pin, tip); err != nil {
+		return nil, nil, err
+	}
+	if old, err = c.lsTree(dir, pin, paths); err != nil {
+		return nil, nil, err
+	}
+	if now, err = c.lsTree(dir, tip, paths); err != nil {
+		return nil, nil, err
+	}
+	return old, now, nil
+}
+
+// lsTree maps each path that exists in commit to its tree id. A path missing
+// from the commit is missing from the map.
+func (c *Checker) lsTree(dir, commit string, paths []string) (map[string]string, error) {
+	out, err := c.run(dir, "git", append([]string{"ls-tree", "-d", commit, "--"}, paths...)...)
+	if err != nil {
+		return nil, err
+	}
+	ids := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		meta, p, ok := strings.Cut(line, "\t")
+		if f := strings.Fields(meta); ok && len(f) == 3 {
+			ids[p] = f[2]
+		}
+	}
+	return ids, nil
 }
 
 var looseVersion = regexp.MustCompile(`[0-9]+(\.[0-9]+)+`)
