@@ -41,6 +41,6 @@ Ask for a visual report, a one-page explainer or a TL;DR. The agent gets:
 - `report`, which writes a short Markdown file and runs a bundled script on it. The script refuses a report that is too long or holds a number the source does not, and makes one self-contained HTML page. The same Markdown always gives the same page.
 - `tldr`, for one answer and at most five points in the chat.
 
-The script needs Python 3.9 or later. A report uses one of four styles: `brief`, `dashboard`, `story` or `map`.
+The script needs Python 3.9 or later. A report uses one of four styles: `brief`, `dashboard`, `story` or `map`. The agent suggests one from what the report contains and shows you your report in each style it can use, so that you can pick. `map` needs a diagram. To see the styles first, ask for a demo.
 
 Reports are kept in `~/reports`, outside your projects, so that one library serves all of them. Set `REPORTS_HOME` to use another folder. Each collection has a `COLLECTION.md` that says what belongs in it. The agent looks for an existing report before it starts a new one, and earlier versions stay in the library's local Git history. `setup` itself writes only inside the project; the report script creates the library the first time you ask for a report.

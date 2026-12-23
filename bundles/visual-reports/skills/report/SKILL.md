@@ -1,6 +1,6 @@
 ---
 name: report
-description: "Make a short visual report: one web page with an answer, key numbers, and charts or diagrams, built from a Markdown file by a script and filed in a searchable library. Use only when the user asks for a visual report, a one-page explainer, or a page with charts to explain or share something, or asks to find, update or restyle a saved report. Not for a quick summary in chat (use tldr), a PDF, or an ordinary answer."
+description: "Make a short visual report: one web page with an answer, key numbers, and charts or diagrams, built from a Markdown file by a script and filed in a searchable library. Use only when the user asks for a visual report, a one-page explainer, or a page with charts to explain or share something, asks to find, update or restyle a saved report, or wants to see or compare the report styles. Not for a quick summary in chat (use tldr), a PDF, or an ordinary answer."
 ---
 
 # Report
@@ -13,15 +13,16 @@ In the commands below, `report.py` is short for `python3 .agents/skills/report/s
 
 1. **Look for what exists.** Run `report.py find "<topic words>"`, in every language the user works in.
    - Same topic: read that `report.md` and update it. Save the new facts as another source file and add it to `sources`, even when they came from the chat. Correct the title, answer and `open`, set `updated`, and say what is new in `changed`. Then go to step 5.
-   - A page with only a link: read the page, then start a report from it. Keep its link in step 7 only when it is a web page you can republish.
+   - A page with only a link: read the page, then start a report from it. Keep its link in step 8 only when it is a web page you can republish.
    - Similar topic: show the matches and ask.
    - "no library": run `report.py init` once.
 2. **Choose its place.** Run `report.py collections` and pick by description. When none fits, propose a name and description and wait for a yes, unless the user already named one. Then run `report.py new-collection <name> --description "<what belongs>"`.
 3. **Start it.** Run `report.py new --collection <c> --topic <folder-name> --title "<the finding>" --question "<what the reader asks>" --lang en|zh`. It prints the path. Use the language of the user's request.
 4. **Keep the source.** Save the material you are condensing as `source.md` beside the report, without secrets. The check looks up every number there. It proves a number was copied, not that you described it correctly, so reread each one against the source. `sources` can list more files, split by commas. An https link there is shown to the reader but not checked, so save the text you used from it as a file too.
 5. **Write it** with the format below. Run `report.py check <report.md>` until it says ok.
-6. **Save it.** Run `report.py save <report.md>`. Look at the page once, at phone and desktop width, if you can open one.
-7. **Publish it** when `save` prints `publish: auto` and you have a tool that publishes private pages. For `publish: ask`, ask first. Update the page that `page:` names when there is one, and never make a second page for the same report. Then run `report.py link <report.md> <url>`.
+6. **Let the user pick the style.** Skip this for an update, which keeps its style, and when the user or their standing instructions already name one. Run `report.py styles <report.md>`, with `--for others` when other people will read it. It suggests a style, says why, and writes a picker: one page with a tab for each style this report can use. Show the picker: open it, or publish it privately when the collection is `publish: auto`. It is not the report's page, so do not `link` it. Give your pick with one reason, and ask. Set `style:` to the answer. When the user cannot answer now, use the suggestion and say so.
+7. **Save it.** Run `report.py save <report.md>`. Look at the page once, at phone and desktop width, if you can open one.
+8. **Publish it** when `save` prints `publish: auto` and you have a tool that publishes private pages. For `publish: ask`, ask first. Update the page that `page:` names when there is one, and never make a second page for the same report. Then run `report.py link <report.md> <url>`.
 
 Reply with the answer in one sentence and the link or path. Do not repeat the report.
 
@@ -95,14 +96,16 @@ Not measured on battery.
 
 ## Styles
 
-Use the style the user chose, and `brief` when they chose none. Try another with `report.py render <report.md> --style <name> --out <file>`.
+| Style | Shape | Suggested when |
+|---|---|---|
+| `map` | One large diagram with notes; needs a `flow` block | The first visual is a `flow` with 4 or more boxes |
+| `story` | Full-width bands, one point and one visual each | Others will read it, and 3 or more headed sections have a visual |
+| `dashboard` | Number tiles and a grid of panels | 3 or more `facts`, and 2 or more of `bars`, `line` and `compare` |
+| `brief` | One column: answer, key numbers, one visual, the rest folded | Anything else |
 
-| Style | Shape |
-|---|---|
-| `brief` | One column: answer, key numbers, one visual, the rest folded |
-| `dashboard` | Number tiles and a grid of panels |
-| `story` | Full-width bands, one point and one visual each |
-| `map` | One large diagram with notes; needs a `flow` block |
+The first row that fits wins. It is a rule of thumb about the content, so go against it when you know better, and say why.
+
+When the user only wants to see the styles, run `report.py styles` with no file. It shows a built-in sample.
 
 ## Library
 

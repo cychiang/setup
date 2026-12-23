@@ -1,6 +1,7 @@
 """Turn a checked report into one self-contained HTML page. Same report, same bytes."""
 import math
 import re
+from dataclasses import replace
 from html import escape
 
 import document
@@ -424,6 +425,90 @@ def document_page(lang, title, about, style, body, footer):
             f'<meta name="claude:search" content="{escape(about)}">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n'
             f'<meta name="generator" content="visual-reports {VERSION}">\n<style>\n{colors(style)}{BASE}{LOOKS[style]}\n</style>\n</head>\n'
             f'<body class="{style}">\n{body}\n<footer><div class="in">{footer}</div></footer>\n</body>\n</html>\n')
+
+
+DEMO = {
+    "en": {
+        "title": "Pick a report style", "mark": " (suggested)", "why": "Suggested for this report, because {}.",
+        "names": {"brief": "Brief", "dashboard": "Dashboard", "story": "Story", "map": "Map"},
+        "about": {"brief": "Shortest to read: one visual, the rest folded.",
+                  "dashboard": "Many numbers and charts to scan at once.",
+                  "story": "One point at a time, for showing to other people.",
+                  "map": "One large diagram first, for how parts connect."},
+        "reasons": {"brief": "it is the shortest to read",
+                    "dashboard": "it has many numbers and charts to scan",
+                    "story": "it walks other people through three or more visuals",
+                    "map": "it opens with a diagram of how parts connect"}},
+    "zh": {
+        "title": "選擇報告樣式", "mark": "（建議）", "why": "建議這份報告用這個樣式，因為{}。",
+        "names": {"brief": "精簡", "dashboard": "儀表板", "story": "故事", "map": "關係圖"},
+        "about": {"brief": "最快讀完：只顯示一張圖，其餘收合。",
+                  "dashboard": "一次瀏覽許多數字和圖表。",
+                  "story": "一次講一個重點，適合給別人看。",
+                  "map": "先看一張大圖，了解各部分的關係。"},
+        "reasons": {"brief": "讀起來最短",
+                    "dashboard": "有許多數字和圖表要瀏覽",
+                    "story": "要帶別人看三張以上的圖",
+                    "map": "一開始就用圖說明各部分的關係"}},
+}
+
+
+def suggest(report, reader):
+    """The style that fits the content. A rule of thumb, so the user still decides."""
+    shown = report.blocks(*document.VISUALS)
+    if shown and shown[0].kind == "flow":
+        boxes = {name.lstrip("*") for _, row in shown[0].rows for name in row[:2]}
+        if len(boxes) >= 4:
+            return "map"
+    if reader == "others" and sum(bool(s.blocks(*document.VISUALS)) for s in report.sections[1:]) >= 3:
+        return "story"
+    if sum(len(b.rows) for b in report.blocks("facts")) >= 3 and len(report.blocks("bars", "line", "compare")) >= 2:
+        return "dashboard"
+    return "brief"
+
+
+DEMO_LOOK = """
+html,body{height:100%}
+body{display:flex;flex-direction:column}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 6px}
+button{font:inherit;min-height:44px;padding:0 14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body>p{max-width:none;margin:0;padding:0 16px 10px;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line)}
+iframe{flex:1;width:100%;border:0}
+iframe[hidden],p[hidden]{display:none}
+"""
+DEMO_SCRIPT = """{
+const root=document.documentElement,buttons=[...document.querySelectorAll('button')],frames=[...document.querySelectorAll('iframe')];
+const theme=()=>frames.forEach(f=>{const d=f.contentDocument?.documentElement;if(d)root.dataset.theme?d.dataset.theme=root.dataset.theme:delete d.dataset.theme});
+const show=style=>{buttons.forEach(b=>b.setAttribute('aria-pressed',b.value===style));
+[...frames,...document.querySelectorAll('p[data-style]')].forEach(e=>e.hidden=(e.dataset.style||e.id)!==style)};
+buttons.forEach(b=>b.addEventListener('click',()=>show(b.value)));
+frames.forEach(f=>f.addEventListener('load',theme));theme();
+new MutationObserver(theme).observe(root,{attributes:true,attributeFilter:['data-theme']});
+}"""
+
+
+def demo_page(report, suggested=None):
+    """One page with a tab for each style the report can use. The suggested one is marked and open."""
+    words, first = DEMO[report.meta["lang"]], suggested or "brief"
+    buttons, notes, frames = [], [], []
+    for style in document.STYLES:
+        if style == "map" and not report.blocks("flow"):
+            continue
+        shown = page(replace(report, meta={**report.meta, "style": style})).replace("<head>", '<head><base target="_blank">', 1)
+        hidden = "" if style == first else " hidden"
+        name = words["names"][style]
+        text = words["why"].format(words["reasons"][style]) if style == suggested else words["about"][style]
+        buttons.append(f'<button value="{style}" aria-pressed="{"false" if hidden else "true"}">{name}{words["mark"] if style == suggested else ""}</button>')
+        notes.append(f'<p data-style="{style}"{hidden}>{escape(text)}</p>')
+        frames.append(f'<iframe id="{style}" title="{name}" srcdoc="{escape(shown)}"{hidden}></iframe>')
+    lang = "zh-Hant" if report.meta["lang"] == "zh" else "en"
+    return (f'<!DOCTYPE html>\n<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n<title>{words["title"]}</title>\n'
+            f'<meta name="claude:search" content="One report shown in each style, to pick one.">\n'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1">\n<style>\n{colors("brief")}{BASE}{DEMO_LOOK}</style>\n</head>\n'
+            f'<body>\n<nav aria-label="Style">{"".join(buttons)}</nav>\n{"".join(notes)}\n{"".join(frames)}\n'
+            f'<script>{DEMO_SCRIPT}</script>\n</body>\n</html>\n')
 
 
 def index_page(known, entries):

@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -278,11 +279,31 @@ def cmd_render(a):
         print(f"note: {w}", file=sys.stderr)
     if errors:
         sys.exit("\n".join(f"{a.file}: {e}" for e in errors))
-    out = Path(a.out) if a.out else Path(a.file).with_suffix(".html")
-    if out.suffix != ".html":
+    write_page(a.out or Path(a.file).with_suffix(".html"), render.page(report))
+
+
+def write_page(out, html):
+    if Path(out).suffix != ".html":
         fail("the --out file must end in .html")
-    write(out, render.page(report))
+    write(out, html)
     print(out)
+
+
+def cmd_styles(a):
+    path = Path(a.file) if a.file else Path(__file__).resolve().parent.parent / "sample" / "report.md"
+    report = load(path)
+    report.meta["style"] = "brief"
+    errors, _ = document.check(report, path.resolve().parent)
+    if errors:
+        sys.exit("\n".join(f"{path}: {e}" for e in errors))
+    suggested = render.suggest(report, a.reader) if a.file else None
+    write_page(a.out or Path(tempfile.mkdtemp(prefix="report-styles-")) / "index.html", render.demo_page(report, suggested))
+    words = render.DEMO["en"]
+    if suggested:
+        print(f"suggested: {suggested}, because {words['reasons'][suggested]}")
+    for style, text in words["about"].items():
+        missing = style == "map" and not report.blocks("flow")
+        print(f"{style}: {'needs a flow block' if missing else text}")
 
 
 def in_place(file):
@@ -397,6 +418,10 @@ def main():
     c = command("render", cmd_render, "check, then write the HTML page")
     c.add_argument("file")
     c.add_argument("--style", choices=document.STYLES, help="try another style without editing the file")
+    c.add_argument("--out")
+    c = command("styles", cmd_styles, "suggest a style and write one page that shows the report in each")
+    c.add_argument("file", nargs="?", help="a report; leave out to show a built-in sample")
+    c.add_argument("--for", dest="reader", choices=("me", "others"), default="me", help="who will read it")
     c.add_argument("--out")
     c = command("save", cmd_save, "check, render, index and record a report in the library")
     c.add_argument("file")
