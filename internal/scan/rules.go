@@ -33,18 +33,21 @@ type Hit struct {
 }
 
 // Rule inspects every file of one skill, keyed by path relative to the skill folder.
+// A Content rule judges text an agent reads, whatever its role, so it also runs
+// on bundle instructions, which load into AGENTS.md every session.
 type Rule struct {
 	ID       string
 	Severity Severity
+	Content  bool
 	Check    func(skill string, files tree.Tree) []Hit
 }
 
 var Rules = []Rule{
-	{ID: "hidden-unicode", Severity: High, Check: hiddenUnicode},
+	{ID: "hidden-unicode", Severity: High, Content: true, Check: hiddenUnicode},
 	{ID: "frontmatter", Severity: High, Check: frontmatter},
-	{ID: "curl-pipe-shell", Severity: High, Check: lineRule(curlPipe, "downloads and pipes a script into a shell")},
-	{ID: "base64-blob", Severity: High, Check: lineRule(base64Blob, "long base64 blob")},
-	{ID: "command-preamble", Severity: High, Check: lineRule(preamble, "line starts with a !` command preamble")},
+	{ID: "curl-pipe-shell", Severity: High, Content: true, Check: lineRule(curlPipe, "downloads and pipes a script into a shell")},
+	{ID: "base64-blob", Severity: High, Content: true, Check: lineRule(base64Blob, "long base64 blob")},
+	{ID: "command-preamble", Severity: High, Content: true, Check: lineRule(preamble, "line starts with a !` command preamble")},
 	{ID: "skill-link", Severity: Medium, Check: skillLinks},
 }
 
