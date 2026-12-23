@@ -1,7 +1,7 @@
 name: godot
 layer: domain
-version: 0.1.0
-description: "Godot 4.7 engine skills. GDScript, scenes, signals, physics, tilemaps, 3D, UI, audio, shaders, export, headless tests, C# and multiplayer."
+version: 0.2.0
+description: "Godot 4.8 engine skills. GDScript, scenes, signals, physics, tilemaps, 3D, UI, audio, shaders, export, headless tests, C# and multiplayer."
 suggests: [game-design]
 skills:
     - source: gamedev-skills
