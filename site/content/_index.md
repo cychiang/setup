@@ -90,7 +90,7 @@ Pick the bundles that match the project. Each card links to the exact `setup ini
   <a class="use-case-card" href="{{< relref "docs/use-cases/godot-games" >}}">
     <p class="label">Games</p>
     <p class="title">Godot games</p>
-    <p class="description">Godot 4.7 engine skills, engine-neutral game design, and one genre skill for the game you are making.</p>
+    <p class="description">Godot 4.8 engine skills, engine-neutral game design, and one genre skill for the game you are making.</p>
   </a>
   <a class="use-case-card" href="{{< relref "docs/use-cases/pstack" >}}">
     <p class="label">Working style</p>

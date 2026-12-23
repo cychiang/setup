@@ -1,6 +1,6 @@
 name: game-design
 layer: domain
-version: 0.1.0
+version: 0.2.0
 description: "Engine-neutral game design. Game feel, level design, cameras, AI, procedural generation, saves, dialogue, game UI and input."
 suggests: [godot]
 skills:
