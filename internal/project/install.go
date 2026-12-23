@@ -22,6 +22,24 @@ type Result struct {
 	Bundles []LockBundle
 	Report  Report
 	Lock    Lock
+	// InstructionLines is how many lines the installed bundles add to AGENTS.md.
+	InstructionLines int
+}
+
+// MaxInstructionLines is the most lines the bundles of one project should add to
+// AGENTS.md. It loads into every session, and Claude Code targets under 200
+// lines for it, so the bundles must leave room for the project's own rules.
+const MaxInstructionLines = 60
+
+func instructionLines(sections []Section) int {
+	n := 0
+	for i, s := range sections {
+		if i > 0 {
+			n++
+		}
+		n += strings.Count(strings.TrimSpace(s.Body), "\n") + 1
+	}
+	return n
 }
 
 func (o Options) upgrades(name string) bool {
@@ -69,7 +87,7 @@ func Install(root string, cfg Config, src store.Source, opt Options) (Result, er
 	if err := saveLock(root, newLock); err != nil {
 		return Result{}, err
 	}
-	return Result{Bundles: locked, Report: rep, Lock: newLock}, nil
+	return Result{Bundles: locked, Report: rep, Lock: newLock, InstructionLines: instructionLines(plan.Sections)}, nil
 }
 
 func fromDev(dev *store.Dev, names []string, warn func(string)) ([]archive.Content, []LockBundle, error) {

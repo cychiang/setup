@@ -69,6 +69,9 @@ func activation(rep project.Report) (skills, instr []string, note string) {
 }
 
 func report(env Env, res project.Result, asJSON bool) error {
+	if n := res.InstructionLines; n > project.MaxInstructionLines {
+		fmt.Fprintf(env.Err, "warning: the installed bundles add %d lines to AGENTS.md, over %d; it loads into every session, so drop bundles this project does not need\n", n, project.MaxInstructionLines)
+	}
 	skills, instr, note := activation(res.Report)
 	if asJSON {
 		return printJSON(env.Out, installResult{

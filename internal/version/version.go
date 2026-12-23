@@ -13,17 +13,23 @@ var (
 	Date    = ""
 )
 
-// String formats the identity as one line.
+// String formats the identity as one line. Values stamped at link time win;
+// otherwise the module build info fills them in, which covers `go install`.
 func String() string {
-	commit, date := Commit, Date
-	if commit == "" || date == "" {
-		bc, bd := buildInfo()
-		if commit == "" {
-			commit = bc
-		}
-		if date == "" {
-			date = bd
-		}
+	info, _ := debug.ReadBuildInfo()
+	return format(Version, Commit, Date, info)
+}
+
+func format(version, commit, date string, info *debug.BuildInfo) string {
+	bv, bc, bd := fromBuildInfo(info)
+	if version == "dev" && bv != "" {
+		version = bv
+	}
+	if commit == "" {
+		commit = bc
+	}
+	if date == "" {
+		date = bd
 	}
 	if commit == "" {
 		commit = "unknown"
@@ -31,13 +37,17 @@ func String() string {
 	if date == "" {
 		date = "unknown"
 	}
-	return fmt.Sprintf("setup %s (commit %s, built %s)", Version, commit, date)
+	return fmt.Sprintf("setup %s (commit %s, built %s)", version, commit, date)
 }
 
-func buildInfo() (commit, date string) {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "", ""
+// fromBuildInfo returns the module version, VCS revision and VCS time. A local
+// build reports its module version as "(devel)", which is not a version.
+func fromBuildInfo(info *debug.BuildInfo) (version, commit, date string) {
+	if info == nil {
+		return "", "", ""
+	}
+	if v := info.Main.Version; v != "" && v != "(devel)" {
+		version = v
 	}
 	for _, s := range info.Settings {
 		switch s.Key {
@@ -47,5 +57,5 @@ func buildInfo() (commit, date string) {
 			date = s.Value
 		}
 	}
-	return commit, date
+	return version, commit, date
 }
