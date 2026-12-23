@@ -94,7 +94,7 @@ Keep bundles small. One to three skills per bundle is a good size.
 
 Put short Markdown snippets in `bundles/<bundle>/instructions/*.md`. Init puts each bundle's snippets, under the bundle's own heading, into the one managed block of the project's `AGENTS.md`. Claude Code reads it through the import in `CLAUDE.md`. Don't add `setup:begin` markers yourself, because the tool writes them.
 
-AGENTS.md loads into every session, and Claude Code aims for under 200 lines in it, so keep instructions short. State only what the agent cannot infer from the code, and put procedures in a skill. `bundle check` warns when one bundle's instructions pass 15 lines, or when all bundles together pass 60, so the project keeps room for its own rules.
+AGENTS.md loads into every session, and Claude Code aims for under 200 lines in it, so keep instructions short. State only what the agent cannot infer from the code, and put procedures in a skill. `bundle check` warns when one bundle's instructions pass 15 lines, and `setup init`, `add`, `remove` and `update` warn when a project's bundles together add more than 60, so the project keeps room for its own rules. Instructions go through the same content checks as skills, such as hidden Unicode and `curl ... | sh`, because they load into every session.
 
 ### 6. Check the catalog
 
@@ -108,6 +108,8 @@ setup bundle check finance    # one bundle
 - **Structure.** A skill name is used twice, a local skill is missing, a source isn't pinned, or a SKILL.md frontmatter is invalid.
 - **Hidden Unicode.** The file contains invisible or bidirectional characters, tag characters, variation selectors, or a byte order mark (BOM) that isn't at the start of the file.
 - **Dangerous patterns.** The file contains `curl ... | sh`, a long base64 blob, or a line starting with `` !` ``.
+
+The hidden-Unicode and dangerous-pattern checks also run on each bundle's `instructions/` files, because those load into AGENTS.md in every session. Their findings name `<bundle>/instructions`.
 
 `bundle check` also prints medium findings, which never fail the check or block a release or a dev install. A relative Markdown link or image that leaves the skill folder (such as `../../CONNECTORS.md`), or points at a file the skill does not contain, is one. It works in the source repo and breaks in an installed project. Fix the link, or suppress the finding with rule `skill-link`. Instructions over the line budgets of step 5 are another medium finding, rule `instructions-size`.
 
@@ -320,7 +322,8 @@ A cloud agent clones the repo into a fresh sandbox. You can set up a project for
 | `warning: external scanner ... not found on PATH` | Install Gitleaks or skill-scanner, or pass `--allow-missing-scanners` when you release. |
 | `dev link active: ... run \`setup unlink\`` from `setup check` | The lock has bundles built from a local catalog. Run `setup unlink --catalog <dist-or-github:owner/repo>` to reinstall released bundles. Check passes afterwards. |
 | `run setup update to migrate this project to the current layout` from `setup check` | The project still has a layout an older version wrote: a version 1 lock, one `AGENTS.md` block per bundle, or skill copies in `.claude/skills`. Run `setup update`. A hand edit inside an old block or copy is a conflict, and `--force` replaces it. |
-| `medium [instructions-size] ...` from `bundle check`, release or a dev install | A bundle's instructions pass 15 lines, or all bundles together pass 60. It does not block anything. Move procedures into a skill and keep only short rules, so the project's own rules fit under Claude Code's 200-line target for AGENTS.md. |
+| `medium [instructions-size] ...` from `bundle check`, release or a dev install | A bundle's instructions pass 15 lines. It does not block anything. Move procedures into a skill and keep only short rules, so the project's own rules fit under Claude Code's 200-line target for AGENTS.md. |
+| `warning: the installed bundles add N lines to AGENTS.md, over 60` from init, add, remove or update | The bundles this project installs add more than 60 lines to AGENTS.md. Nothing is blocked. Drop bundles the project does not need. |
 | `<file> already exists with different content` or `release <tag> already exists with different content` from `bundle release` | A version names one set of bytes. Bump `version` in `bundle.yaml` and release again. |
 | `medium [skill-link] ...` from `bundle check`, release or a dev install | A link in a skill points outside the skill folder or at a missing file. It does not block anything. Fix the link, inline the content, or add a `security-allow.yaml` entry for rule `skill-link`. |
 | `GitHub API rate limit reached` from `list`, `init` or `update` | Anonymous GitHub API calls are limited to 60 an hour per IP, and shared sandboxes often use them up. Set `GH_TOKEN` or `GITHUB_TOKEN`, for example `GH_TOKEN=$(gh auth token) setup list`. |

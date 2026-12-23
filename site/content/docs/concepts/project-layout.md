@@ -59,7 +59,7 @@ Fill it in. setup writes it once and never tracks it.
 If you already have a `CLAUDE.md` without that line, init prepends it once and leaves the rest yours.
 
 AGENTS.md loads into every session, so keep bundle instructions short.
-`bundle check` warns when one bundle's instructions pass 15 lines, or all bundles together pass 60.
+`bundle check` warns when one bundle's instructions pass 15 lines, and init, add, remove and update warn when a project's bundles together add more than 60.
 
 ## Configuration and lock
 

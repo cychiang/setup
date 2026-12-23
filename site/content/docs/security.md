@@ -46,10 +46,12 @@ Structure errors and scanner findings always block, and a built-in rule finding 
 - **`curl-pipe-shell`, `base64-blob`, `command-preamble`.** `curl ... | sh`, a long base64 blob, or a line that starts with `` !` ``.
 - **External scanners.** Any Gitleaks or skill-scanner finding.
 
+The content rules (`hidden-unicode`, `curl-pipe-shell`, `base64-blob`, `command-preamble`) also run on each bundle's instructions, because they load into AGENTS.md in every session. Those findings name `<bundle>/instructions`.
+
 **These warn and never block:**
 
 - **`skill-link`.** A relative Markdown link that leaves the skill folder or points at a missing file.
-- **`instructions-size`.** One bundle's instructions pass 15 lines, or all bundles together pass 60.
+- **`instructions-size`.** One bundle's instructions pass 15 lines. Separately, init, add, remove and update warn when a project's bundles together add more than 60 lines to AGENTS.md.
 If Gitleaks or skill-scanner is on your `PATH`, `bundle check` runs it.
 When one is missing, `check` warns, and `release` fails unless you pass `--allow-missing-scanners`.
 
