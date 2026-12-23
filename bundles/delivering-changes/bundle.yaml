@@ -1,0 +1,7 @@
+name: delivering-changes
+layer: type
+version: 0.1.0
+description: A workflow for finishing a change. Agree on the goal, build, check, update the docs, get an independent review, fix and hand over.
+suggests: [tdd]
+skills:
+  - local: delivering-a-change
