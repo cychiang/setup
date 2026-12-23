@@ -33,9 +33,10 @@ def fail(message):
     sys.exit(f"error: {message}")
 
 
-def run_git(at, *args, stdin="", timeout=None):
+def run_git(at, *args, stdin="", timeout=60, download=False):
+    env = ENV if download else {**ENV, "GIT_NO_LAZY_FETCH": "1"}  # looking at a partial clone must not download the rest
     with subprocess.Popen(["git", "-C", str(at), *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          text=True, errors="surrogateescape", env=ENV, start_new_session=True) as process:
+                          text=True, errors="surrogateescape", env=env, start_new_session=True) as process:
         try:
             out, err = process.communicate(stdin, timeout)
         except BaseException as error:
@@ -246,7 +247,7 @@ def delete(folder, contents, force):
             continue
         submodules = (git_folder(checkout, "--git-dir") / "modules").exists()
         options = ["--force", "--force"] if force else ["--force"] if submodules else []
-        done = run_git(owner, "worktree", "remove", *options, str(checkout))
+        done = run_git(owner, "worktree", "remove", *options, str(checkout), timeout=None)
         if done.returncode:
             return done.stderr.strip()
     shutil.rmtree(folder)
@@ -288,7 +289,7 @@ def cmd_worktree(a):
         extra = ["--track", "-b", branch, tree, f"origin/{branch}"]
     else:
         extra = ["-b", branch, tree, a.start or git(Path.cwd(), "rev-parse", "HEAD") or "HEAD"]
-    done = run_git(root, "worktree", "add", "-q", *extra)
+    done = run_git(root, "worktree", "add", "-q", *extra, timeout=None, download=True)
     if done.returncode:
         if new and [p.name for p in folder.iterdir()] == [TASK_MARK]:
             shutil.rmtree(folder)
@@ -388,6 +389,7 @@ def main():
     c.add_argument("--force", action="store_true", help="delete the named tasks even when they hold work")
     c.add_argument("--yes", action="store_true")
     a = p.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so that run_git stops what it started
     try:
         a.run(a)
     except OSError as error:
