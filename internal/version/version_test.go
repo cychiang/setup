@@ -1,6 +1,7 @@
 package version
 
 import (
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -22,5 +23,23 @@ func TestStringDefaultsToDev(t *testing.T) {
 	got := String()
 	if !strings.HasPrefix(got, "setup dev (commit ") || !strings.Contains(got, "built ") {
 		t.Fatalf("unexpected default: %q", got)
+	}
+}
+
+func TestGoInstallReportsTheModuleVersion(t *testing.T) {
+	info := &debug.BuildInfo{Main: debug.Module{Path: "github.com/cychiang/setup", Version: "v0.1.3"}}
+	if got := format("dev", "", "", info); got != "setup v0.1.3 (commit unknown, built unknown)" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestLocalBuildsAndStampedValuesKeepTheirVersion(t *testing.T) {
+	devel := &debug.BuildInfo{Main: debug.Module{Version: "(devel)"}, Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "abc"}}}
+	if got := format("dev", "", "", devel); got != "setup dev (commit abc, built unknown)" {
+		t.Fatalf("local build: got %q", got)
+	}
+	tagged := &debug.BuildInfo{Main: debug.Module{Version: "v0.1.3"}}
+	if got := format("v9.9.9", "c", "d", tagged); got != "setup v9.9.9 (commit c, built d)" {
+		t.Fatalf("stamped values must win: got %q", got)
 	}
 }
