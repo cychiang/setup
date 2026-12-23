@@ -2,7 +2,7 @@
 
 `setup` is a tool for building reusable bundles of agent skills and for initializing projects from those bundles. A bundle is a curated set of skills and instructions for one concern. A project combines several bundles, for example `base + finance + pdf-reports`. Once a project is initialized, any coding agent that opens it, local or cloud, has everything it needs.
 
-This document records the decisions from the design interview held on 2026-11-26/27. Each decision gives the choice and the reason for it.
+This document holds the concepts, the decisions with their reasons, and the file formats. The first decisions come from a design interview on 2026-11-26/27. For commands and flags, run `setup help` or read the [CLI reference](../site/content/docs/cli.md). For the bundles, read the table in the [README](../README.md#bundles-in-this-catalog).
 
 ## Goals
 
@@ -11,21 +11,19 @@ This document records the decisions from the design interview held on 2026-11-26
 - Keep projects pinned, isolated from each other, and easy to update.
 - Support Claude Code, Codex and Cursor.
 
-## Non-goals for the MVP
+## Not done yet
 
-The following are deferred to later stages:
+The following are deferred:
 
 - Tracked forks with three-way merge.
 - `source approve`, a step where you review new or changed third-party skills before bundles can use them.
 - Agent-assisted research for new sources.
-- MCP servers and hooks. The bundle format reserves `mcp/` and `hooks/` folders, but the MVP never populates or processes them.
+- MCP servers and hooks. The bundle format reserves `mcp/` and `hooks/` folders, but the tool ignores them.
 - Session-start update notification and update PRs.
 - Setup snippets for each agent's pre-session setup step.
 - `agent` workspace bundles and repo creation.
-- The interactive picker. The MVP accepts bundles through flags only.
+- The interactive picker. Bundles are chosen through flags only.
 - An LLM judge as part of the security scan.
-- Any domain other than finance.
-- Going public.
 
 ## Concepts
 
@@ -45,7 +43,7 @@ A bundle contains:
 
 - **Skills.** These are SKILL.md folders. A skill is either one you wrote (stored in the bundle) or a reference to a skill in a registered third-party source, pinned through `sources.lock`.
 - **Instructions.** These are Markdown snippets that are compiled into AGENTS.md.
-- **`mcp/` and `hooks/`.** These folders are reserved. The MVP doesn't use them.
+- **`mcp/` and `hooks/`.** These folders are reserved and not packed into releases.
 
 A bundle never includes another bundle. A bundle can list `suggests`, which names other bundles that pair well with it (for example, `pdf-reports` suggests `diagrams-and-charts`). This is advice only: the workbench skill mentions the suggestion, and nothing is installed automatically.
 
@@ -66,7 +64,7 @@ The tool finds the catalog only through a setting (`--catalog` or a config file)
                     (self-contained archive)  -> setup.lock
 ```
 
-The released archive is the only interface between the two modes. Init mode has no knowledge of sources, forks, APM or scanners.
+The released archive is the only interface between the two modes. For released bundles, init mode has no knowledge of sources, forks or scanners. Dev mode is the exception: it runs the build code inside the project (decisions 25 to 27).
 
 ## Decisions
 
@@ -78,12 +76,12 @@ The released archive is the only interface between the two modes. Init mode has 
 | 4 | Layers are base, domain and type. Bundles don't nest. | The layers are separate axes, and the design avoids a dependency graph between bundles. |
 | 5 | Projects are pinned, and you are told about updates. | Results are reproducible, and you control when updates happen. |
 | 6 | The tool is a CLI, plus a workbench skill that calls it. | The CLI is deterministic and can be tested. The skill makes it convenient to use from an agent. |
-| 7 | APM is used in build mode only. | APM resolves sources and per-agent layouts. Keeping it out of init mode keeps init a single binary with no dependencies. |
-| 8 | Bundles can contain skills, instructions, MCP and hooks. The MVP uses only skills and instructions. | A domain bundle needs more than skills, but the MVP stays minimal. |
+| 7 | Build mode resolves sources directly with git. This replaces the original plan to use APM there. | Git is enough to fetch a pinned commit, and the tool stays a single binary with no dependencies. |
+| 8 | Bundles can contain skills, instructions, MCP and hooks. Only skills and instructions work today. | A domain bundle may need more than skills, but the tool starts minimal. |
 | 9 | A project can use any number of domains and types. | Real projects span more than one domain or type. |
 | 10 | Bundle selection works through flags, an inferring agent, and later a picker. All three produce explicit bundle names. | Nothing about the selection is hidden, and `setup.lock` shows what was chosen. |
 | 11 | Each bundle has its own version, for example `finance/v1.2.0`. | Bundles are released on their own schedules. |
-| 12 | The tool is separate from the catalog, and both are private for now. | Other people can use the tool with their own catalog later. |
+| 12 | The tool is separate from the catalog. Both were private at first and are now public. | Other people can use the tool with their own catalog. |
 | 13 | One repo for now. The Go module sits at the repo root next to `bundles/`. | Early on the tool and the bundles change together. |
 | 14 | Sources are pinned once for the whole catalog. | This prevents version conflicts when a project combines bundles. |
 | 15 | Search covers registered sources only. The agent proposes new sources (deferred). | Only trusted text can reach agents. |
@@ -118,7 +116,7 @@ The released archive is the only interface between the two modes. Init mode has 
 | Instructions | Snippets are joined in layer order (base, then domains, then types, then the project's own). Each bundle's snippet goes under its own heading in the one managed block of AGENTS.md. When instructions contradict, precedence is project, then domain, then type, then base. |
 | Project-level | `setup.yaml` can disable any bundle item by name, for example `disable: [finance/skills/x]`. |
 
-### Security gate (build mode, MVP)
+### Security gate (build mode)
 
 `bundle check` and `bundle release` run these checks, all locally:
 
@@ -139,14 +137,16 @@ A high-severity finding blocks the release. To suppress a finding, add an entry 
 ```
 go.mod, go.sum        # module github.com/cychiang/setup
 cmd/setup/            # main package
-internal/             # archive, build, catalog, cli, fetch, project, scan, store, version, ...
+internal/             # the Go packages behind it
 bundles/              # the catalog (below)
-scripts/              # e2e.sh, release.sh, tarball.go
+docs/                 # this file and guide.md
+site/                 # the website
+scripts/              # release, end-to-end and docs checks
 install.sh            # installs a release archive after verifying its checksum
-Makefile              # build, run, test, lint, vuln, e2e, dist, install
+Makefile              # `make help` lists the targets
 ```
 
-Tool releases are tagged `vX.Y.Z` and publish `setup_<version>_<os>_<arch>.tar.gz` archives plus `checksums.txt`. Bundle releases are tagged `<bundle>/vX.Y.Z`. CI (`.github/workflows/ci.yml`) runs lint, test, vuln and e2e on every pull request. Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, or run `make release VERSION=vX.Y.Z` locally. The release workflow runs only on tags that start with `v`, so a bundle tag never triggers it.
+Tool releases are tagged `vX.Y.Z` and publish `setup_<version>_<os>_<arch>.tar.gz` archives plus `checksums.txt`. Bundle releases are tagged `<bundle>/vX.Y.Z`. CI (`.github/workflows/ci.yml`) runs lint, docs-check, test, vuln and e2e on every pull request. Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, or run `make release VERSION=vX.Y.Z` locally. The release workflow runs only on tags that start with `v`, so a bundle tag never triggers it.
 
 ### Catalog (`bundles/`)
 
@@ -199,57 +199,6 @@ CLAUDE.md                     # `@AGENTS.md` import; whole file tracked only whe
 ```
 
 Instructions are written into the one managed block of AGENTS.md, so text outside the markers is never modified. When AGENTS.md is absent, setup writes a template (overview, commands, conventions) above the block once and never tracks it. The lock has one `AGENTS.md` entry with bundle `setup`, hashed over the text between the markers. Projects with one block per bundle migrate on the next init or update: the single block takes the place of the first old block. `setup check` prints a migration line until then. CLAUDE.md is only the line `@AGENTS.md`. `setup check` fails if any generated file or link differs from what `setup.lock` describes. A version 1 lock is read as is and rewritten as version 2 on the next init or update.
-
-## CLI (MVP)
-
-Build mode:
-
-```
-setup source add <name> <git-url>
-setup source sync [<name>]            # fetch and re-pin in sources.lock
-setup skills [--source <n>] [--query <t>] [--json] [--markdown]   # list pickable skills with their refs
-setup bundle list [--json]
-setup bundle new <name> --layer <l>
-setup bundle add <bundle> <source>/<path> | --local <name>
-setup bundle remove <bundle> <skill>
-setup bundle check [<bundle>]
-setup bundle release <bundle> [--publish]
-```
-
-Init mode:
-
-```
-setup init --bundles base,finance[,…] [--catalog <repo|dir>] [--yes] [--json]
-setup add <bundle>… | setup remove <bundle>…
-setup list [--json]           # bundles in the active catalog: layer, latest version, description, skills, installed
-setup outdated [--json]       # exit code 1 if updates are available
-setup update [<bundle>…]
-setup check                   # CI drift gate; also fails while dev bundles are in the lock
-setup link <dir>              # dev mode: build bundles from a local source catalog (init --catalog <dir> does the same)
-setup unlink [--catalog <c>]  # leave dev mode, reinstall released bundles
-```
-
-Every command is non-interactive when `--yes` is passed or when stdin is not a TTY, and every command supports `--json`. When `init` runs inside an agent session, it prints an activation note that lists the new skill and instruction paths for the agent to read now.
-
-## MVP content
-
-Each bundle has 1–3 skills.
-
-| Bundle | Layer | Purpose |
-|---|---|---|
-| `base` | base | The workbench skill (how to use `setup` from inside an agent), plus general conventions. |
-| `finance` | domain | Money precision, financial statement basics (a local skill adapted from upstream under Apache-2.0), and terminology. |
-| `concise-explaining` | type | Explain in less: lead with the answer, use plain words, cut filler. |
-| `diagrams-and-charts` | type | Choose and draw the right visual for architecture, flows and numbers. |
-| `pdf-reports` | type | Produce a structured PDF report that cites its sources, embeds charts, and can be regenerated. Suggests `diagrams-and-charts`. |
-
-The first test project is `stock-analysis`, initialized as `base + finance + concise-explaining + diagrams-and-charts + pdf-reports`, followed by asking an agent for a report.
-
-## Tests to run first
-
-1. Whether APM resolves a dependency-only bundle into each agent's layout. If it can't, build mode resolves sources directly with git, which the design allows.
-2. Whether Cursor shows skills twice when they are visible through both `.claude/skills` (as links) and `.agents/skills`.
-3. Whether a Claude Code cloud session can download from the private `setup` releases.
 
 ## Catalog resolution
 

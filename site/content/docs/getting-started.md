@@ -6,7 +6,7 @@ weight: 20
 
 ## Install
 
-Pick one. All three give you the same binary, with no runtime dependencies.
+Pick one. The binary has no runtime dependencies.
 
 ```sh
 # a verified release archive, installed into ~/.local/bin

@@ -54,7 +54,7 @@ Fill in `description`, and list pairing bundles under `suggests`.
 ```sh
 # list skills with their REF, then add one by REF
 setup skills --source anthropic-kwp --query finance
-setup bundle add finance anthropic-kwp/finance/skills/financial-statements
+setup bundle add finance anthropic-kwp/finance/skills/variance-analysis
 
 # add your own skill from bundles/healthcare/skills/hipaa-basics/
 setup bundle add healthcare --local hipaa-basics
@@ -77,9 +77,11 @@ State only what the agent cannot infer from the code, and put procedures in a sk
 
 ```sh
 setup bundle check   # all bundles
-setup bundle release finance --out dist   # one bundle
-setup bundle release --publish            # every bundle not yet published
+setup bundle release base finance --out dist   # the bundles you name
+setup bundle release --publish                 # every bundle not yet published
 ```
+
+A release needs Gitleaks and skill-scanner on your `PATH`. Without them, add `--allow-missing-scanners`.
 
 Bump `version` in `bundle.yaml` whenever the content changes.
 `bundle release` runs the full check first and writes nothing if it fails.
@@ -102,6 +104,8 @@ setup update
 # go back to released bundles
 setup unlink --catalog path/to/setup/dist
 ```
+
+`dist` must hold every bundle the project uses, `base` included. Leave out `--catalog` to use the one in `setup.yaml`, then `SETUP_CATALOG`, then the default.
 
 While linked, `update`, `add` and `remove` rebuild bundles in memory.
 Each build runs the same security gate as a release and uses the commits pinned in `sources.lock`.
