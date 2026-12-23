@@ -110,6 +110,7 @@ The released archive is the only interface between the two modes. For released b
 | 38 | The 60-line AGENTS.md budget is checked per project at install time: init, add, remove and update warn when the project's bundles together add more than 60 lines. `bundle check` keeps only the 15-line warning per bundle. | No project installs the whole catalog, so a catalog total grew with every new bundle and said nothing about any one project. |
 | 39 | Bundle instructions go through the content rules (`hidden-unicode`, `curl-pipe-shell`, `base64-blob`, `command-preamble`) in `bundle check`, release and dev builds, and are staged for the external scanners. Findings name `<bundle>/instructions`, which is also the name a suppression uses. | Instructions load into AGENTS.md in every session, so they reach the agent more often than any skill. Before this, a `curl ... \| sh` line or a U+202E character in instructions passed the gate. Frontmatter and link rules stay skill-only because instructions have neither. |
 | 40 | A workflow is an ordinary skill with ordered steps, not a new kind of bundle content. | Tested on a small sample project with fresh Claude agents, three runs for each format: a skill, steps added to an existing skill, and a separate workflows folder. All three led to an independent review in every run, against none without a workflow. A new content type would add tool code and gain nothing. |
+| 41 | The `skill-link` rule accepts a link into another skill of the same bundle when that file exists, such as `../benchmark-checklist/SKILL.md`. Links to a skill in another bundle still warn. | Skills of one bundle always install side by side under `.agents/skills`, so the link resolves. pstack needed a hash-bound allow entry for such a link, which had to be redone on every upstream update. Another bundle may not be installed, so cross-bundle links stay a warning. A skill the project disables with `disable:` can still break the link; that is the project's choice. |
 
 ### Merge rules (init mode)
 
@@ -127,7 +128,7 @@ The released archive is the only interface between the two modes. For released b
    - hidden Unicode (Cf, tag characters U+E0000–E007F, bidi overrides and isolates, variation selectors, mid-file BOM)
    - SKILL.md frontmatter validity (`name` matches the folder, `description` is present)
    - dangerous patterns (`curl … | sh`, long base64 blobs, `` !`cmd` `` lines)
-   - skill links (medium, never blocking): a relative Markdown link that leaves the skill folder or points at a missing file
+   - skill links (medium, never blocking): a relative Markdown link that leaves the skill folder or points at a missing file, unless it points at a file in another skill of the same bundle
 2. Gitleaks (secrets), if it is installed.
 3. Cisco skill-scanner (`--fail-on-severity high`, with no cloud options), if it is installed.
 

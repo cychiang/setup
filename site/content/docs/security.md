@@ -51,7 +51,7 @@ The content rules (`hidden-unicode`, `curl-pipe-shell`, `base64-blob`, `command-
 
 **These warn and never block:**
 
-- **`skill-link`.** A relative Markdown link that leaves the skill folder or points at a missing file.
+- **`skill-link`.** A relative Markdown link that leaves the skill folder or points at a missing file. A link into another skill of the same bundle is fine.
 - **`instructions-size`.** One bundle's instructions pass 15 lines. Separately, init, add, remove and update warn when a project's bundles together add more than 60 lines to AGENTS.md.
 If Gitleaks or skill-scanner is on your `PATH`, `bundle check` runs it.
 When one is missing, `check` warns, and `release` fails unless you pass `--allow-missing-scanners`.

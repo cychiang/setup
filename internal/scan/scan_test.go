@@ -217,3 +217,40 @@ func TestInstructionsGetTheContentRulesOnly(t *testing.T) {
 		t.Fatal("a curl-pipe-shell line in instructions must block")
 	}
 }
+
+func TestLinksToASiblingInTheSameBundleAreClean(t *testing.T) {
+	skills := map[string]tree.Tree{
+		"demo":  skillWith("See [the checklist](../other/SKILL.md) and [refs](../other/ref/).\n", tree.Tree{"ref/a.md": []byte("[up](../../other/SKILL.md)\n")}),
+		"other": named("other", tree.Tree{"ref/b.md": []byte("b\n")}),
+	}
+	if got := scan.Bundle(skills, nil); len(got) != 0 {
+		t.Fatalf("links into a sibling skill must be clean: %+v", got)
+	}
+}
+
+func TestLinksThatMissTheSiblingStillWarn(t *testing.T) {
+	for _, c := range []struct{ name, body string }{
+		{"no such sibling", "[x](../missing/SKILL.md)\n"},
+		{"no such file in the sibling", "[x](../other/NOPE.md)\n"},
+		{"above the skills folder", "[x](../../other/SKILL.md)\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			skills := map[string]tree.Tree{"demo": skill(c.body), "other": named("other", nil)}
+			got := scan.Bundle(skills, nil)
+			if len(got) != 1 || got[0].RuleID != "skill-link" || got[0].Skill != "demo" {
+				t.Fatalf("want one skill-link finding on demo, got %+v", got)
+			}
+		})
+	}
+	if got := scan.Skill("demo", skill("[x](../other/SKILL.md)\n"), nil); len(got) != 1 {
+		t.Fatalf("a skill scanned alone has no siblings, so the link must warn: %+v", got)
+	}
+}
+
+func named(name string, extra tree.Tree) tree.Tree {
+	files := tree.Tree{"SKILL.md": []byte("---\nname: " + name + "\ndescription: Does a thing.\n---\nok\n")}
+	for p, b := range extra {
+		files[p] = b
+	}
+	return files
+}

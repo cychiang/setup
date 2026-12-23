@@ -188,8 +188,8 @@ func (b *Builder) Gate(names []string, policy ExternalPolicy) (Report, []archive
 			return rep, nil, err
 		}
 		resolved = append(resolved, c)
+		rep.Findings = append(rep.Findings, scan.Bundle(c.Skills, allow)...)
 		for _, name := range sortedKeys(c.Skills) {
-			rep.Findings = append(rep.Findings, scan.Skill(name, c.Skills[name], allow)...)
 			if err := stageSkill(stage, name, c.Skills[name]); err != nil {
 				return rep, nil, err
 			}

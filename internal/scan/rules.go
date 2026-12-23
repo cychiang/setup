@@ -39,7 +39,15 @@ type Rule struct {
 	ID       string
 	Severity Severity
 	Content  bool
-	Check    func(skill string, files tree.Tree) []Hit
+	Check    func(Subject) []Hit
+}
+
+// Subject is what a rule inspects: one skill's files, keyed by path relative to
+// its folder, and the other skills of its bundle, which install beside it.
+type Subject struct {
+	Name     string
+	Files    tree.Tree
+	Siblings map[string]tree.Tree
 }
 
 var Rules = []Rule{
@@ -59,8 +67,9 @@ var (
 
 func isText(b []byte) bool { return utf8.Valid(b) && !bytes.Contains(b, []byte{0}) }
 
-func lineRule(re *regexp.Regexp, msg string) func(string, tree.Tree) []Hit {
-	return func(_ string, files tree.Tree) []Hit {
+func lineRule(re *regexp.Regexp, msg string) func(Subject) []Hit {
+	return func(s Subject) []Hit {
+		files := s.Files
 		var hits []Hit
 		for _, p := range files.Paths() {
 			if !isText(files[p]) {
@@ -90,7 +99,8 @@ func hiddenSuspect(r rune, offset int) bool {
 	return unicode.Is(unicode.Cf, r)
 }
 
-func hiddenUnicode(_ string, files tree.Tree) []Hit {
+func hiddenUnicode(s Subject) []Hit {
+	files := s.Files
 	var hits []Hit
 	for _, p := range files.Paths() {
 		if !isText(files[p]) {
@@ -132,7 +142,8 @@ func ParseFrontmatter(doc []byte) (skillMeta, error) {
 	return m, nil
 }
 
-func frontmatter(skill string, files tree.Tree) []Hit {
+func frontmatter(s Subject) []Hit {
+	skill, files := s.Name, s.Files
 	doc, ok := files["SKILL.md"]
 	if !ok {
 		return []Hit{{Path: "SKILL.md", Msg: "SKILL.md is missing"}}
