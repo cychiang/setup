@@ -120,14 +120,16 @@ tags:
 When the tests run only on a developer's machine, not in CI, give the project one command with a clear pass or fail. Copy [scripts/run-local.sh](scripts/run-local.sh) into the project, for example as `scripts/e2e.sh`, so the project owns it.
 
 ```
-scripts/e2e.sh                                   # all flows in .maestro/
-scripts/e2e.sh --device=<id> .maestro/login.yaml # arguments go to maestro test
+scripts/e2e.sh                                   # full run: all flows in .maestro/
+scripts/e2e.sh --device=<id>                     # full run on one device
+scripts/e2e.sh --device=<id> .maestro/login.yaml # partial run while you work
 ```
 
-- It runs `maestro test` with a JUnit report and all artifacts under `build/maestro/`, emptied first. Set `MAESTRO_OUT` to change it.
+- It runs `maestro test` with a JUnit report at `build/maestro/report.xml` and artifacts in `build/maestro/artifacts/`. Set `MAESTRO_OUT` to change the folder. Each run replaces only those two. Other files in the folder are kept.
 - It ends with one `PASS:` or `FAIL:` line and a matching exit code.
 - It fails when no report was written, the report lists no flows, a flow was skipped, or a flow failed.
-- List every flow that must run in `.maestro/expected-flows.txt`, one flow `name:` per line. A listed flow that did not run fails the command by name. Without the file, the command still fails when no flows ran.
+- List every flow that must run in `.maestro/expected-flows.txt`, one flow `name:` per line. On a full run, a listed flow that did not run fails the command by name. Without the file, the command still fails when no flows ran.
+- Options alone, such as `--device`, still give a full run of `.maestro/`. Naming flow files or filtering by tag gives a partial run: the expected list is not checked, and the result line says `PASS (PARTIAL)`. Only a full run is proof that the suite passes.
 - Boot the device first, and shut it down afterwards if you started it.
 
 ## Debugging a failed run
