@@ -138,14 +138,14 @@ scripts/e2e.sh --device=<id> .maestro/login.yaml # partial run while you work
 
 A release must ship the commit the flows passed on, on every platform.
 
-- Build and install the app from the same clean checkout right before the run. Keep build outputs in `.gitignore`.
-- A full run of `run-local.sh` with `--platform=ios` or `--platform=android`, from a checkout with no uncommitted changes, writes `build/maestro/passed-<platform>.txt`. The file holds the commit and the flows that passed. A run with uncommitted changes passes but records nothing, and says so.
+- Build and install the app from the same clean checkout right before the run. Keep build outputs in `.gitignore`. The record says which commit was checked out when the flows passed. It can't prove the installed app was built from it, so the release command builds from that commit too.
+- A full run of `run-local.sh` with `--platform=ios` or `--platform=android`, from a checkout with no uncommitted changes anywhere in the repository, writes `build/maestro/passed-<platform>.txt`. The file holds the commit and the flows that passed. A run with uncommitted changes passes but records nothing, and says so.
 - Copy [scripts/verify-pass.sh](scripts/verify-pass.sh) into the project. `verify-pass.sh ios android` fails in these cases:
   - a platform has no record;
-  - a platform passed on another commit;
+  - a platform passed on another commit, or its record names another platform;
   - the checkout has uncommitted changes;
   - a flow in `.maestro/expected-flows.txt` is not in the record.
-- The project's release command runs `verify-pass.sh` and checks that CI is green for the same commit, for example with `gh run list --commit "$(git rev-parse HEAD)" --json conclusion`. It stops when either check fails.
+- The project's release command runs `verify-pass.sh` and checks CI for the same commit, for example with `gh run list --commit "$(git rev-parse HEAD)" --json status,conclusion`. CI is green only when at least one run exists and every run has completed with `success`. No runs, or a run still in progress, is not green. The command stops when either check fails.
 - The release command never uploads a build or pushes a tag without the user's confirmation. It shows what it will do first.
 
 ## Debugging a failed run

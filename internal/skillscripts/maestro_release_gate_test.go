@@ -37,12 +37,18 @@ func gateEnv(t *testing.T) *env {
 
 func (e *env) verify(platforms ...string) (int, string) {
 	e.t.Helper()
+	return e.verifyIn(e.proj, nil, platforms...)
+}
+
+func (e *env) verifyIn(dir string, extraEnv []string, platforms ...string) (int, string) {
+	e.t.Helper()
 	script, err := filepath.Abs("../../bundles/mobile-testing/skills/maestro/scripts/verify-pass.sh")
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	cmd := exec.Command("sh", append([]string{script}, platforms...)...)
-	cmd.Dir = e.proj
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), extraEnv...)
 	out, _ := cmd.CombinedOutput()
 	return cmd.ProcessState.ExitCode(), string(out)
 }
@@ -123,5 +129,53 @@ func TestVerifyRefusesMissingFlowsAndFailedRuns(t *testing.T) {
 	}
 	if code, output, _ := e.run(nil); code != 0 || !strings.Contains(output, "not recorded: pass --platform") {
 		t.Errorf("a run without a platform must say it recorded nothing: exit %d\n%s", code, output)
+	}
+}
+
+// Review findings: the whole repository counts, wherever the output folder is
+// and whichever folder the scripts run from, and a record names its platform.
+func TestTheGateSeesTheWholeRepository(t *testing.T) {
+	e := gateEnv(t)
+	outside := []string{"MAESTRO_OUT=" + filepath.Join(t.TempDir(), "out")}
+	if code, output, _ := e.run(outside, "--platform=ios"); code != 0 || !strings.Contains(output, "recorded in") {
+		t.Fatalf("a clean run with the output outside the repository must record: exit %d\n%s", code, output)
+	}
+	if code, output := e.verifyIn(e.proj, outside, "ios"); code != 0 {
+		t.Fatalf("exit %d\n%s", code, output)
+	}
+	write(t, filepath.Join(e.proj, "app.txt"), "dirty", 0o644)
+	if code, output, _ := e.run(outside, "--platform=ios"); code != 0 || !strings.Contains(output, "not recorded: the checkout has uncommitted changes") {
+		t.Errorf("output outside the repository must not hide a dirty tree: exit %d\n%s", code, output)
+	}
+	if code, output := e.verifyIn(e.proj, outside, "ios"); code != 1 || !strings.Contains(output, "uncommitted") {
+		t.Errorf("verify with the output outside the repository: exit %d\n%s", code, output)
+	}
+	gitIn(t, e.proj, "checkout", "--", "app.txt")
+
+	sub := filepath.Join(e.proj, "sub")
+	write(t, filepath.Join(e.proj, ".maestro", "x"), "", 0o644)
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(sub, "keep"), "", 0o644)
+	gitIn(t, e.proj, "add", "-A")
+	gitIn(t, e.proj, "commit", "-q", "-m", "sub")
+	if code, output, _ := e.run(nil, "--platform=ios"); code != 0 {
+		t.Fatalf("exit %d\n%s", code, output)
+	}
+	write(t, filepath.Join(e.proj, "untracked-at-root.txt"), "x", 0o644)
+	if code, output := e.verifyIn(sub, []string{"MAESTRO_OUT=../build/maestro", "MAESTRO_EXPECTED=../.maestro/expected-flows.txt"}, "ios"); code != 1 || !strings.Contains(output, "uncommitted") {
+		t.Errorf("an untracked file at the root must fail verify run from a subfolder: exit %d\n%s", code, output)
+	}
+	os.Remove(filepath.Join(e.proj, "untracked-at-root.txt"))
+
+	rec := filepath.Join(e.proj, "build", "maestro")
+	data, _ := os.ReadFile(filepath.Join(rec, "passed-ios.txt"))
+	write(t, filepath.Join(rec, "passed-android.txt"), string(data), 0o644)
+	if code, output := e.verify("android"); code != 1 || !strings.Contains(output, "not a record for android") {
+		t.Errorf("an iOS record copied to android must fail: exit %d\n%s", code, output)
+	}
+	if code, output, _ := e.run(nil, "--platform", "IOS"); code != 0 || strings.Contains(output, "recorded in") {
+		t.Errorf("an unusual platform name must not be recorded: exit %d\n%s", code, output)
 	}
 }

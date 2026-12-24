@@ -50,12 +50,21 @@ func newMedia(t *testing.T, tools ...string) *media {
 
 func (m *media) image(path string, w, h int, alpha string) {
 	m.t.Helper()
+	format := "png"
+	if strings.HasSuffix(path, ".jpg") {
+		format = "jpeg"
+	}
+	m.imageAs(path, w, h, alpha, format)
+}
+
+func (m *media) imageAs(path string, w, h int, alpha, format string) {
+	m.t.Helper()
 	p := filepath.Join(m.dir, path)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		m.t.Fatal(err)
 	}
 	write(m.t, p, "img", 0o644)
-	write(m.t, filepath.Join(m.tools, filepath.Base(p)+".sips"), p+"\n  pixelWidth: "+strconv.Itoa(w)+"\n  pixelHeight: "+strconv.Itoa(h)+"\n  hasAlpha: "+alpha+"\n", 0o644)
+	write(m.t, filepath.Join(m.tools, filepath.Base(p)+".sips"), p+"\n  pixelWidth: "+strconv.Itoa(w)+"\n  pixelHeight: "+strconv.Itoa(h)+"\n  hasAlpha: "+alpha+"\n  format: "+format+"\n", 0o644)
 }
 
 func (m *media) video(path, probe string) {
@@ -192,5 +201,51 @@ func TestCheckMediaWithRealSips(t *testing.T) {
 	os.Remove(filepath.Join(m.dir, "clear.png"))
 	if code, out := m.check("opaque.png image 40x30\n", true); code != 0 || !strings.HasPrefix(out, "PASS:") {
 		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// Review findings: the format is read from the file, not its name; links,
+// paths outside the folder and bad list lines fail; the frame rate is a maximum.
+func TestCheckMediaRejectsDisguisesAndBadLists(t *testing.T) {
+	m := newMedia(t, "sips", "ffprobe")
+	m.imageAs("tiff.png", 1320, 2868, "no", "tiff")
+	m.image("ok.jpg", 1320, 2868, "no")
+	outside := filepath.Join(filepath.Dir(m.dir), "outside.png")
+	write(t, outside, "img", 0o644)
+	if err := os.Symlink(outside, filepath.Join(m.dir, "link.png")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(m.dir, "unlisted-link.png")); err != nil {
+		t.Fatal(err)
+	}
+	m.video("25fps.mp4", strings.Replace(goodProbe, "30/1", "25/1", 1))
+	m.video("zero.mp4", strings.Replace(goodProbe, "30/1", "0/1", 1))
+	code, out := m.check(`tiff.png image 1320x2868
+ok.jpg image 1320x2868
+ok.jpg image 1320x2868
+link.png image 1320x2868
+../outside.png image 1320x2868
+25fps.mp4 video 1080x1920 15-30 30 h264
+zero.mp4 video 1080x1920 15-30 abc h264
+bad.png image big
+`, false)
+	for _, want := range []string{
+		"tiff.png: is tiff inside, not PNG or JPEG",
+		"ok.jpg: is listed twice",
+		"link.png: is a symbolic link",
+		"unlisted-link.png: not in the list",
+		"../outside.png: is outside the media folder",
+		"zero.mp4: bad list line",
+		"bad.png: bad list line",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "25fps.mp4:") || strings.Contains(out, "ok.jpg: is 1") {
+		t.Errorf("25 fps is under the maximum and ok.jpg is fine:\n%s", out)
+	}
+	if code != 1 {
+		t.Errorf("exit %d, want 1", code)
 	}
 }

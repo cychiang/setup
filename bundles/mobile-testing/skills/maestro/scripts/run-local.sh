@@ -59,8 +59,24 @@ done
 
 command -v maestro >/dev/null 2>&1 || fail "maestro is not installed"
 
+# The checkout is clean when git status, over the whole repository, lists
+# nothing but this script's own output. A git error counts as not clean.
+clean() {
+	top=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+	mkdir -p "$out" && abs=$(cd "$out" && pwd -P) && top=$(cd "$top" && pwd -P) || return 1
+	case $abs/ in
+	"$top"/*) changes=$(git -C "$top" status --porcelain -- . ":(exclude)${abs#"$top"/}") ;;
+	*) changes=$(git -C "$top" status --porcelain) ;;
+	esac || return 1
+	[ -z "$changes" ]
+}
+
 record=""
-[ -n "$platform" ] && record="$out/passed-$platform.txt"
+case $platform in
+'') ;;
+*[!abcdefghijklmnopqrstuvwxyz]*) echo "note: --platform $platform is not a lowercase name such as ios or android, so a pass is not recorded" ;;
+*) record="$out/passed-$platform.txt" ;;
+esac
 
 mkdir -p "$out"
 rm -rf "$report" "$artifacts"
@@ -94,15 +110,17 @@ if [ "$full" = yes ]; then
 		note="not recorded: pass --platform=ios or --platform=android to record it"
 	elif ! commit=$(git rev-parse HEAD 2>/dev/null); then
 		note="not recorded: not a git checkout"
-	elif [ -n "$(git status --porcelain -- . ":(exclude)$out" 2>/dev/null)" ]; then
+	elif ! clean; then
 		note="not recorded: the checkout has uncommitted changes"
-	else
-		{
-			echo "commit $commit"
-			echo "platform $platform"
-			grep -o '<testcase [^>]*' "$report" | sed -n 's/.* name="\([^"]*\)".*/flow \1/p'
-		} >"$record"
+	elif {
+		echo "commit $commit"
+		echo "platform $platform"
+		grep -o '<testcase [^>]*' "$report" | sed -n 's/.* name="\([^"]*\)".*/flow \1/p'
+	} >"$record"; then
 		note="recorded in $record"
+	else
+		rm -f "$record"
+		note="not recorded: could not write $record"
 	fi
 	echo "PASS: $ran flows ran and passed ($note)"
 else
