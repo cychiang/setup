@@ -97,7 +97,7 @@ func TestVerifyRefusesAnotherCommitOrUncommittedSource(t *testing.T) {
 	}
 
 	write(t, filepath.Join(e.proj, "app.txt"), "v3", 0o644)
-	if code, output, _ := e.run(nil, "--platform=ios"); code != 0 || !strings.Contains(output, "not recorded: the checkout has uncommitted changes") {
+	if code, output, _ := e.run(nil, "--platform=ios"); code != 0 || !strings.Contains(output, "not recorded: the checkout had uncommitted changes when the flows started") {
 		t.Errorf("a run on uncommitted source passes but must not be recorded: exit %d\n%s", code, output)
 	}
 	if _, err := os.Stat(filepath.Join(e.proj, "build", "maestro", "passed-ios.txt")); !os.IsNotExist(err) {
@@ -144,7 +144,7 @@ func TestTheGateSeesTheWholeRepository(t *testing.T) {
 		t.Fatalf("exit %d\n%s", code, output)
 	}
 	write(t, filepath.Join(e.proj, "app.txt"), "dirty", 0o644)
-	if code, output, _ := e.run(outside, "--platform=ios"); code != 0 || !strings.Contains(output, "not recorded: the checkout has uncommitted changes") {
+	if code, output, _ := e.run(outside, "--platform=ios"); code != 0 || !strings.Contains(output, "not recorded: the checkout had uncommitted changes when the flows started") {
 		t.Errorf("output outside the repository must not hide a dirty tree: exit %d\n%s", code, output)
 	}
 	if code, output := e.verifyIn(e.proj, outside, "ios"); code != 1 || !strings.Contains(output, "uncommitted") {
@@ -177,5 +177,44 @@ func TestTheGateSeesTheWholeRepository(t *testing.T) {
 	}
 	if code, output, _ := e.run(nil, "--platform", "IOS"); code != 0 || strings.Contains(output, "recorded in") {
 		t.Errorf("an unusual platform name must not be recorded: exit %d\n%s", code, output)
+	}
+}
+
+// A commit, a branch switch or an edit made while the flows run must not be
+// recorded as the commit the flows passed on.
+func TestChangesDuringTheRunAreNotRecorded(t *testing.T) {
+	e := gateEnv(t)
+	record := filepath.Join(e.proj, "build", "maestro", "passed-ios.txt")
+	git := "git -c user.name=t -c user.email=t@example.com "
+	for _, tc := range []struct{ name, during, want string }{
+		{"commit", "echo v2 > app.txt && " + git + "commit -qam v2", "HEAD moved from"},
+		{"branch switch", git + "checkout -qb other && echo v3 > app.txt && " + git + "commit -qam v3", "HEAD moved from"},
+		{"edit", "echo dirty > app.txt", "the checkout changed during the run"},
+	} {
+		start := gitIn(t, e.proj, "rev-parse", "HEAD")
+		code, output, _ := e.run([]string{"STUB_DURING=" + tc.during}, "--platform=ios")
+		if code != 0 || !strings.Contains(output, "not recorded: "+tc.want) {
+			t.Errorf("%s: exit %d\n%s", tc.name, code, output)
+		}
+		if _, err := os.Stat(record); !os.IsNotExist(err) {
+			rec, _ := os.ReadFile(record)
+			t.Errorf("%s: a record was written for start commit %s:\n%s", tc.name, start, rec)
+		}
+		gitIn(t, e.proj, "checkout", "-q", "--", ".")
+	}
+
+	// Uncommitted at the start and committed during the run: the flows ran
+	// on uncommitted source, so the clean end state must not count.
+	write(t, filepath.Join(e.proj, "app.txt"), "v4", 0o644)
+	if code, output, _ := e.run([]string{"STUB_DURING=" + git + "commit -qam v4"}, "--platform=ios"); code != 0 ||
+		!strings.Contains(output, "not recorded: the checkout had uncommitted changes when the flows started") {
+		t.Errorf("dirty at start: exit %d\n%s", code, output)
+	}
+
+	if code, output, _ := e.run(nil, "--platform=ios"); code != 0 || !strings.Contains(output, "recorded in") {
+		t.Fatalf("a quiet run still records: exit %d\n%s", code, output)
+	}
+	if code, output := e.verify("ios"); code != 0 {
+		t.Fatalf("exit %d\n%s", code, output)
 	}
 }

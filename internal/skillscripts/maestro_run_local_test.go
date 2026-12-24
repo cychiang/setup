@@ -11,7 +11,7 @@ import (
 
 const stubMaestro = `#!/bin/sh
 # Stand-in for maestro: records its arguments, writes $STUB_REPORT to the
-# --output path, and exits with $STUB_EXIT.
+# --output path, runs $STUB_DURING as if during the run, and exits with $STUB_EXIT.
 printf '%s\n' "$@" > "$STUB_ARGS"
 out=""
 prev=""
@@ -20,6 +20,7 @@ for a in "$@"; do
 	prev=$a
 done
 [ -n "${STUB_REPORT:-}" ] && cp "$STUB_REPORT" "$out"
+[ -n "${STUB_DURING:-}" ] && sh -c "$STUB_DURING"
 exit ${STUB_EXIT:-0}
 `
 

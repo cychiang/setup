@@ -139,7 +139,7 @@ scripts/e2e.sh --device=<id> .maestro/login.yaml # partial run while you work
 A release must ship the commit the flows passed on, on every platform.
 
 - Build and install the app from the same clean checkout right before the run. Keep build outputs in `.gitignore`. The record says which commit was checked out when the flows passed. It can't prove the installed app was built from it, so the release command builds from that commit too.
-- A full run of `run-local.sh` with `--platform=ios` or `--platform=android`, from a checkout with no uncommitted changes anywhere in the repository, writes `build/maestro/passed-<platform>.txt`. The file holds the commit and the flows that passed. A run with uncommitted changes passes but records nothing, and says so.
+- A full run of `run-local.sh` with `--platform=ios` or `--platform=android`, from a checkout with no uncommitted changes anywhere in the repository, writes `build/maestro/passed-<platform>.txt`. The file holds the commit and the flows that passed. The commit and the clean state are read before the flows start and again when they finish. A run that starts with uncommitted changes, or during which someone commits, switches branch or edits a file, passes but records nothing, and says so.
 - Copy [scripts/verify-pass.sh](scripts/verify-pass.sh) into the project. `verify-pass.sh ios android` fails in these cases:
   - a platform has no record;
   - a platform passed on another commit, or its record names another platform;
