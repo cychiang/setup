@@ -79,7 +79,10 @@ setup remove pdf-reports
 setup outdated         # exit code 1 if newer versions exist
 setup update           # update all bundles
 setup update finance   # update one bundle
+setup versions --root ~/Projects   # setup itself and every project below the folder
 ```
+
+`setup versions` changes nothing. It exits 1 unless every row is `current`, and a check that could not run, for example with no network, is `unknown`.
 
 Before `update`, `add` or `remove` writes anything, it compares every generated file with `setup.lock`.
 If you edited a generated file, the command stops and names it.
@@ -112,4 +115,4 @@ To use local release archives, pass a folder: `setup init --bundles base,finance
 See [catalog resolution]({{< relref "concepts/catalog-resolution" >}}) for the full order.
 
 Anonymous GitHub API calls are limited to 60 an hour per IP.
-If `list`, `init` or `update` hits the limit, set `GH_TOKEN` or `GITHUB_TOKEN`.
+If `list`, `init`, `update` or `versions` hits the limit, set `GH_TOKEN` or `GITHUB_TOKEN`.

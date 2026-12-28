@@ -66,7 +66,7 @@ Build mode turns skills into checksummed archives, init mode installs them as co
 
 - **Install bundles into a project** with `setup init`, then `add`, `remove` and `update` them later.
 - **Catch drift** with `setup check`, which fails when a generated file differs from `setup.lock`.
-- **See what is available** with `setup list` and what is newer with `setup outdated`.
+- **See what is available** with `setup list`, and what is newer with `setup outdated` for one project or `setup versions` for setup itself and every project below a folder.
 - **Let the agent manage bundles.** The `base` bundle ships the `setup-workbench` skill, which proposes bundles and runs `setup add` after you confirm.
 - **Build your own bundles** from your own skills and individual skills picked from pinned third-party repos.
 - **Gate every release** on built-in security checks, with optional Gitleaks and skill-scanner runs.

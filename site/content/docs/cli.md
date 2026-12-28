@@ -58,5 +58,5 @@ Run these in a clone of the catalog repo. They read `./bundles` unless you pass 
 |---|---|
 | `SETUP_CATALOG` | Catalog to use when no flag, dev link or `setup.yaml` names one. |
 | `SETUP_HOME` | Folder for the third-party source cache, kept in its `sources` subfolder. Defaults to `~/.setup`. |
-| `GH_TOKEN`, `GITHUB_TOKEN` | Raise the GitHub API rate limit for `list`, `init` and `update`. |
+| `GH_TOKEN`, `GITHUB_TOKEN` | Raise the GitHub API rate limit for `list`, `init`, `update` and `versions`. |
 | `COLUMNS` | Width for the `list`, `skills` and `bundle list` tables. |
