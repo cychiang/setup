@@ -48,6 +48,15 @@ setup bundle new healthcare --layer domain
 
 This creates `bundles/healthcare/` with `bundle.yaml`, `skills/` and `instructions/`.
 Fill in `description`, and list pairing bundles under `suggests`.
+If the skills were written against a particular version of a program, list it under `tools`, so `setup versions` can tell when the program or the skills fall behind:
+
+```yaml
+tools:
+  - name: maestro                       # the program on PATH
+    checked: 2.14.0                     # version the skills were checked against
+    version: [--version]                # flags that print the installed version
+    latest: github:mobile-dev-inc/maestro   # or npm:<package>
+```
 
 ## 3. Find and add skills
 

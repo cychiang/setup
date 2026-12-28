@@ -97,6 +97,7 @@ setup bundle list                                     # bundles by layer, with t
 setup bundle add <bundle> <REF>                       # paste a REF from the list
 setup list                                            # bundles in the project's catalog, and which are installed
 setup list --json                                     # the same as data, for agents
+setup versions --root ~/Projects                      # setup, every project below the folder, and their newest versions
 ```
 
 `setup skills` lists every skill in each pinned source plus your own local skills. `--json` gives the full data.
